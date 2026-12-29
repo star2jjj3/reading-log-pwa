@@ -6,6 +6,7 @@
    * Constants & tiny helpers
    * ============================================================ */
   const STORAGE_KEY = 'reading_log_pwa_v1';
+  const TESSERACT_CDN = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
   const STATUS_ORDER = ['reading', 'toRead', 'finished'];
   const STATUS_LABEL = { reading: '읽는 중', toRead: '읽을 책', finished: '다 읽은 책' };
   const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
@@ -74,6 +75,10 @@
     download: '<path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/>',
     upload: '<path d="M12 21V9"/><path d="m7 14 5-5 5 5"/><path d="M5 3h14"/>',
     pencil: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
+    camera: '<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3"/>',
+    image: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/>',
+    rotate: '<path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/>',
+    sparkle: '<path d="m12 3 1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z"/>',
   };
   function icon(name, size = 22) {
     return '<svg width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICONS[name] || '') + '</svg>';
@@ -166,6 +171,9 @@
   let pendingImport = null;
   let bookFormCtx = null;
   let logFormCtx = null;
+  let lastQuoteRow = null;
+  let scanCtx = null;
+  let tesseractLoading = null;
   const search = { query: '', loading: false, results: [], source: null, error: null, done: false };
   let searchSeq = 0;
 
@@ -511,6 +519,13 @@
         '</ol>' +
       '</section>' +
 
+      '<h3 class="settings-h">사진 글자 인식</h3>' +
+      '<section class="card setting-card">' +
+        '<h3>책 페이지를 찍어 문장으로</h3>' +
+        '<p>독서 기록의 ‘기억하고 싶은 문장’에서 사진을 찍거나 앨범에서 고르면, 기기 안에서 글자를 읽어 문장 칸에 채워요. 사진은 서버로 보내지 않고 저장되지 않아요.</p>' +
+        '<p class="hint">처음 한 번은 인식 프로그램(Tesseract.js)과 한국어 인식 데이터를 내려받아야 해서 인터넷이 필요해요. 이후에는 기기 브라우저에 저장된 데이터를 다시 써요.</p>' +
+      '</section>' +
+
       '<h3 class="settings-h">지금 저장된 내용</h3>' +
       '<section class="card setting-card">' +
         '<div class="stats-grid">' +
@@ -521,7 +536,7 @@
         '<p class="hint">기록은 서버로 보내지 않고 이 브라우저에만 저장됩니다.</p>' +
       '</section>' +
 
-      '<p class="app-foot">독서 기록 · v1.0.0<br>책 검색: Google Books → Open Library · 오프라인 지원(PWA)</p>';
+      '<p class="app-foot">독서 기록 · v2.0.0<br>책 검색: Google Books → Open Library · 사진 글자 인식: Tesseract.js(기기 내 처리) · 오프라인 지원(PWA)</p>';
   }
 
   /* ============================================================
@@ -537,7 +552,17 @@
     root.innerHTML = '<div class="overlay is-center" data-overlay><div class="sheet" role="dialog" aria-modal="true">' + html + '</div></div>';
     document.body.classList.add('modal-open');
   }
+  function openStackedSheet(html, modalName) {
+    const root = $('modalRoot');
+    root.insertAdjacentHTML('beforeend', '<div class="overlay" data-overlay data-modal="' + escAttr(modalName || '') + '"><div class="sheet" role="dialog" aria-modal="true">' + html + '</div></div>');
+    document.body.classList.add('modal-open');
+  }
   function closeModal() {
+    if (scanCtx) {
+      cancelOcr();
+      if (scanCtx.targetRow) scanCtx.targetRow.classList.remove('is-scan-target');
+      scanCtx = null;
+    }
     $('modalRoot').innerHTML = '';
     document.body.classList.remove('modal-open');
     pendingConfirm = null;
@@ -910,6 +935,8 @@
     const rows = $('quoteRows');
     if (!rows) return;
     rows.insertAdjacentHTML('beforeend', quoteRowHtml({}));
+    const all = rows.querySelectorAll('.quote-row');
+    lastQuoteRow = all[all.length - 1] || null;
     const inputs = rows.querySelectorAll('.quote-text-input');
     const last = inputs[inputs.length - 1];
     if (last) last.focus({ preventScroll: true });
@@ -996,7 +1023,13 @@
             '<span class="field-label">기억하고 싶은 문장</span>' +
             '<div class="quote-rows" id="quoteRows">' + quotes.map(quoteRowHtml).join('') + '</div>' +
             '<button type="button" class="btn add-quote-btn" data-action="add-quote-row">' + icon('plus', 16) + '문장 추가</button>' +
-            '<p class="hint">문장마다 쪽수를 함께 적어 두면 문장 탭에서 찾기 쉬워요.</p>' +
+            '<div class="scan-actions">' +
+              '<button type="button" class="btn" data-action="scan-camera">' + icon('camera', 16) + '사진 찍어 스캔</button>' +
+              '<button type="button" class="btn" data-action="scan-album">' + icon('image', 16) + '앨범에서 선택</button>' +
+            '</div>' +
+            '<input type="file" id="scanCameraInput" class="visually-hidden" accept="image/*" capture="environment">' +
+            '<input type="file" id="scanAlbumInput" class="visually-hidden" accept="image/*">' +
+            '<p class="hint">문장마다 쪽수를 함께 적어 두면 문장 탭에서 찾기 쉬워요. 책 페이지를 사진으로 찍으면 글자를 읽어 문장 칸에 채워요.</p>' +
           '</div>' +
           '<p class="form-error" id="logFormError"></p>' +
         '</div>' +
@@ -1010,6 +1043,8 @@
       const rows = $('quoteRows');
       if (rows) rows.innerHTML = quoteRowHtml({});
     }
+    const rowEls = document.querySelectorAll('#quoteRows .quote-row');
+    lastQuoteRow = rowEls.length ? rowEls[rowEls.length - 1] : null;
     updateLogPageHint();
   }
 
@@ -1107,6 +1142,383 @@
     render();
     showToast(movedTo === 'finished' ? '기록을 저장했어요. 다 읽은 책으로 옮겼어요.'
       : movedTo === 'reading' ? '기록을 저장했어요. 읽는 중으로 옮겼어요.' : '기록을 저장했어요.');
+  }
+
+  /* ============================================================
+   * Photo scan → OCR (Tesseract.js, on-device only)
+   * ============================================================ */
+  function currentQuoteTargetRow() {
+    if (lastQuoteRow && document.contains(lastQuoteRow)) return lastQuoteRow;
+    const rows = document.querySelectorAll('#quoteRows .quote-row');
+    return rows.length ? rows[rows.length - 1] : null;
+  }
+
+  function loadImageFromFile(file) {
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
+      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('image load failed')); };
+      img.src = url;
+    });
+  }
+
+  function enhanceCanvas(canvas) {
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    const w = canvas.width, h = canvas.height;
+    if (!w || !h) return;
+    let image;
+    try { image = ctx.getImageData(0, 0, w, h); } catch (e) { return; }
+    const data = image.data;
+    const total = w * h;
+    const hist = new Uint32Array(256);
+    for (let i = 0; i < data.length; i += 4) {
+      const g = Math.round(0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2]);
+      data[i] = data[i + 1] = data[i + 2] = g;
+      hist[g] += 1;
+    }
+    // contrast stretch between the 1% and 99% luminance percentiles
+    const lowCut = total * 0.01;
+    const highCut = total * 0.99;
+    let acc = 0, lo = 0, hi = 255;
+    for (let v = 0; v < 256; v++) { acc += hist[v]; if (acc >= lowCut) { lo = v; break; } }
+    acc = 0;
+    for (let v = 0; v < 256; v++) { acc += hist[v]; if (acc >= highCut) { hi = v; break; } }
+    const range = hi - lo;
+    if (range >= 16) {
+      const lut = new Uint8Array(256);
+      for (let v = 0; v < 256; v++) {
+        lut[v] = Math.max(0, Math.min(255, Math.round(((v - lo) * 255) / range)));
+      }
+      for (let i = 0; i < data.length; i += 4) {
+        const v = lut[data[i]];
+        data[i] = data[i + 1] = data[i + 2] = v;
+        data[i + 3] = 255;
+      }
+    } else {
+      for (let i = 3; i < data.length; i += 4) data[i] = 255;
+    }
+    ctx.putImageData(image, 0, 0);
+  }
+
+  function renderScanPreview() {
+    const c = scanCtx;
+    const canvas = $('scanCanvas');
+    if (!c || !c.img || !canvas) return;
+    const MAX = 1800;
+    const rot = ((c.rotation % 360) + 360) % 360;
+    const sw = c.img.naturalWidth || c.img.width;
+    const sh = c.img.naturalHeight || c.img.height;
+    const swap = rot === 90 || rot === 270;
+    const boxW = swap ? sh : sw;
+    const boxH = swap ? sw : sh;
+    const scale = Math.min(1, MAX / Math.max(boxW, boxH));
+    const dw = Math.max(1, Math.round(boxW * scale));
+    const dh = Math.max(1, Math.round(boxH * scale));
+    canvas.width = dw;
+    canvas.height = dh;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    ctx.save();
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, dw, dh);
+    ctx.translate(dw / 2, dh / 2);
+    ctx.rotate((rot * Math.PI) / 180);
+    const iw = sw * scale, ih = sh * scale;
+    ctx.drawImage(c.img, -iw / 2, -ih / 2, iw, ih);
+    ctx.restore();
+    if (c.enhance) enhanceCanvas(canvas);
+  }
+
+  function scanSheetHtml() {
+    return '<div class="sheet-head"><h2 class="sheet-title">사진으로 문장 스캔</h2>' +
+        '<button type="button" class="icon-btn" data-action="close-modal" aria-label="닫기">' + icon('x', 22) + '</button></div>' +
+      '<div class="sheet-body">' +
+        '<div class="scan-preview-wrap"><canvas id="scanCanvas" class="scan-canvas" aria-label="스캔 미리보기"></canvas></div>' +
+        '<div class="scan-toolbar">' +
+          '<button type="button" class="btn btn-sm" data-action="scan-rotate" id="scanRotateBtn">' + icon('rotate', 16) + '90° 회전</button>' +
+          '<button type="button" class="btn btn-sm is-toggle-on" data-action="scan-enhance" id="scanEnhanceBtn" aria-pressed="true">' + icon('sparkle', 16) + '선명하게 보정</button>' +
+        '</div>' +
+        '<p class="hint" id="scanHint"></p>' +
+        '<p class="notice" id="scanFirstNote"></p>' +
+        '<div class="ocr-progress" id="ocrProgress" hidden>' +
+          '<div class="bar"><span id="ocrBar" style="width:0%"></span></div>' +
+          '<p class="hint is-accent" id="ocrStatus">준비 중…</p>' +
+        '</div>' +
+        '<p class="form-error" id="scanError"></p>' +
+        '<div class="ocr-result" id="ocrResult" hidden>' +
+          '<label class="field-label" for="ocrTextArea">변환된 텍스트 — 오타를 고친 뒤 문장 칸에 넣으세요</label>' +
+          '<textarea id="ocrTextArea" class="textarea" rows="5" maxlength="4000"></textarea>' +
+        '</div>' +
+      '</div>' +
+      '<div class="sheet-foot" id="scanFoot"></div>';
+  }
+
+  async function openScanSheet(file) {
+    if (!file) return;
+    if (file.type && !file.type.startsWith('image/')) {
+      showToast('이미지 파일만 스캔할 수 있어요.');
+      return;
+    }
+    if (file.size > 30 * 1024 * 1024) {
+      showToast('사진 용량이 너무 커요. 30MB 이하 사진을 골라 주세요.');
+      return;
+    }
+    let targetRow = currentQuoteTargetRow();
+    if (!targetRow) { addQuoteRow(); targetRow = currentQuoteTargetRow(); }
+    if (targetRow) { lastQuoteRow = targetRow; targetRow.classList.add('is-scan-target'); }
+    openStackedSheet(scanSheetHtml(), 'scan');
+    scanCtx = {
+      file: file, img: null, enhance: true, rotation: 0,
+      running: false, ocrState: 'idle', ocrText: '', progress: 0, statusText: '',
+      error: null, worker: null, jobId: 0, targetRow: targetRow,
+    };
+    updateScanUi();
+    try {
+      const img = await loadImageFromFile(file);
+      if (!scanCtx) return;
+      scanCtx.img = img;
+      renderScanPreview();
+    } catch (e) {
+      if (!scanCtx) return;
+      scanCtx.error = '사진을 불러오지 못했어요. 다른 사진으로 다시 시도해 주세요.';
+    }
+    updateScanUi();
+  }
+
+  function closeScanSheet() {
+    const c = scanCtx;
+    if (c) {
+      cancelOcr();
+      if (c.targetRow) c.targetRow.classList.remove('is-scan-target');
+    }
+    scanCtx = null;
+    const root = $('modalRoot');
+    root.querySelectorAll('.overlay[data-modal="scan"]').forEach((o) => o.remove());
+    if (!root.querySelector('.overlay')) document.body.classList.remove('modal-open');
+  }
+
+  function cancelOcr() {
+    const c = scanCtx;
+    if (!c) return;
+    c.jobId = (c.jobId || 0) + 1;
+    if (c.worker) {
+      try { const p = c.worker.terminate(); if (p && p.catch) p.catch(() => {}); } catch (e) { /* noop */ }
+      c.worker = null;
+    }
+    c.running = false;
+    if (c.ocrState === 'running') { c.ocrState = 'idle'; c.progress = 0; c.statusText = ''; }
+  }
+
+  function resetScanOcrState() {
+    const c = scanCtx;
+    if (!c) return;
+    if (c.ocrState === 'done' || c.ocrState === 'error') {
+      c.ocrState = 'idle';
+      c.error = null;
+      c.ocrText = '';
+      c.progress = 0;
+      c.statusText = '';
+    }
+  }
+
+  function ocrStatusLabel(status, p) {
+    const pct = Math.round(p * 100);
+    if (status.indexOf('recognizing') >= 0) return '글자 인식 중 · ' + pct + '%';
+    if (status.indexOf('language') >= 0 || status.indexOf('traineddata') >= 0) return '한국어 인식 데이터 준비 중 · ' + pct + '%';
+    if (status.indexOf('core') >= 0) return '인식 엔진 불러오는 중 · ' + pct + '%';
+    if (status.indexOf('initializ') >= 0) return '인식 엔진 준비 중…';
+    return '준비 중…';
+  }
+
+  function updateOcrProgress() {
+    const c = scanCtx;
+    if (!c) return;
+    const bar = $('ocrBar');
+    const st = $('ocrStatus');
+    const pct = Math.max(0, Math.min(100, Math.round((c.progress || 0) * 100)));
+    if (bar) bar.style.width = pct + '%';
+    if (st) st.textContent = c.statusText || '준비 중…';
+  }
+
+  function updateScanUi() {
+    const c = scanCtx;
+    if (!c) return;
+    const canvas = $('scanCanvas');
+    if (!canvas) return;
+    const running = !!c.running;
+    const btnRotate = $('scanRotateBtn');
+    const btnEnhance = $('scanEnhanceBtn');
+    if (btnRotate) btnRotate.disabled = running || !c.img;
+    if (btnEnhance) {
+      btnEnhance.disabled = running || !c.img;
+      btnEnhance.setAttribute('aria-pressed', String(!!c.enhance));
+      btnEnhance.classList.toggle('is-toggle-on', !!c.enhance);
+    }
+    const hint = $('scanHint');
+    if (hint) {
+      if (!c.img) hint.textContent = c.error ? '' : '사진을 불러오는 중…';
+      else hint.textContent = c.enhance
+        ? '선명하게 보정을 켰어요. 그림자나 어두운 부분이 있으면 90° 회전하거나 보정을 꺼서 원본 그대로도 시도해 보세요.'
+        : '원본 그대로예요. 글자가 잘 보이면 이대로 변환해도 좋아요.';
+    }
+    const note = $('scanFirstNote');
+    if (note) {
+      note.textContent = (c.ocrState === 'done' || (state.settings && state.settings.ocrUsedBefore))
+        ? '한국어 인식 데이터는 기기 브라우저에 저장돼 다음부터는 바로 다시 쓸 수 있어요. 사진은 기기 밖으로 보내지 않고 저장되지 않아요.'
+        : '처음 한 번은 한국어 인식 데이터를 내려받아요(약 15MB, 인터넷 필요). 다음부터는 기기 브라우저에 저장된 데이터를 다시 써요. 사진은 기기 밖으로 보내지 않아요.';
+    }
+    const prog = $('ocrProgress');
+    if (prog) prog.hidden = !running;
+    if (running) updateOcrProgress();
+    const err = $('scanError');
+    if (err) err.textContent = c.error || '';
+    const res = $('ocrResult');
+    const ta = $('ocrTextArea');
+    if (res) res.hidden = c.ocrState !== 'done';
+    if (ta && document.activeElement !== ta) ta.value = c.ocrText || '';
+    const foot = $('scanFoot');
+    if (!foot) return;
+    if (running) {
+      foot.className = 'sheet-foot';
+      foot.innerHTML = '<button type="button" class="btn btn-block" data-action="scan-cancel">인식 취소</button>';
+    } else if (c.ocrState === 'done') {
+      const row = (c.targetRow && document.contains(c.targetRow)) ? c.targetRow : null;
+      const existing = row ? String(row.querySelector('.quote-text-input').value || '').trim() : '';
+      if (existing) {
+        foot.className = 'sheet-foot sheet-foot-3';
+        foot.innerHTML = '<button type="button" class="btn" data-action="scan-close">취소</button>' +
+          '<button type="button" class="btn" data-action="scan-insert-overwrite">덮어쓰기</button>' +
+          '<button type="button" class="btn btn-primary" data-action="scan-insert-append">이어 붙이기</button>';
+      } else {
+        foot.className = 'sheet-foot';
+        foot.innerHTML = '<button type="button" class="btn" data-action="scan-close">취소</button>' +
+          '<button type="button" class="btn btn-primary" data-action="scan-insert-append">문장 칸에 넣기</button>';
+      }
+    } else {
+      foot.className = 'sheet-foot';
+      const label = c.error ? '다시 시도' : '텍스트로 변환';
+      foot.innerHTML = '<button type="button" class="btn" data-action="scan-close">취소</button>' +
+        '<button type="button" class="btn btn-primary" data-action="scan-run"' + (!c.img ? ' disabled' : '') + '>' + label + '</button>';
+    }
+  }
+
+  function ensureTesseractLoaded() {
+    if (window.Tesseract && typeof window.Tesseract.createWorker === 'function') return Promise.resolve();
+    if (tesseractLoading) return tesseractLoading;
+    tesseractLoading = new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = TESSERACT_CDN;
+      s.async = true;
+      s.onload = () => {
+        if (window.Tesseract && typeof window.Tesseract.createWorker === 'function') resolve();
+        else { tesseractLoading = null; reject(new Error('load failed')); }
+      };
+      s.onerror = () => { tesseractLoading = null; s.remove(); reject(new Error('script load failed')); };
+      document.head.appendChild(s);
+    });
+    return tesseractLoading;
+  }
+
+  function tidyOcrText(text) {
+    return String(text || '')
+      .replace(/\r/g, '')
+      .split('\n')
+      .map((line) => line.replace(/[ \t]+/g, ' ').trim())
+      .join('\n')
+      .replace(/\n{3,}/g, '\n\n')
+      .trim();
+  }
+
+  async function startOcr() {
+    const c = scanCtx;
+    if (!c || c.running || !c.img) return;
+    c.jobId = (c.jobId || 0) + 1;
+    const jobId = c.jobId;
+    c.running = true;
+    c.error = null;
+    c.ocrState = 'running';
+    c.ocrText = '';
+    c.progress = 0;
+    c.statusText = '인식 준비 중…';
+    updateScanUi();
+    try {
+      if (navigator.onLine === false) throw new Error('offline');
+      await ensureTesseractLoaded();
+      if (scanCtx !== c || c.jobId !== jobId) return;
+      if (!window.Tesseract || typeof window.Tesseract.createWorker !== 'function') throw new Error('lib');
+      const worker = await window.Tesseract.createWorker('kor+eng', 1, {
+        logger: (m) => {
+          if (scanCtx !== c || c.jobId !== jobId) return;
+          const status = String((m && m.status) || '');
+          const p = (m && typeof m.progress === 'number') ? Math.max(0, Math.min(1, m.progress)) : 0;
+          const isRec = status.indexOf('recognizing') >= 0;
+          c.progress = isRec ? 0.2 + 0.8 * p : 0.2 * p;
+          c.statusText = ocrStatusLabel(status, p);
+          updateOcrProgress();
+        },
+      });
+      if (scanCtx !== c || c.jobId !== jobId) {
+        try { const p = worker.terminate(); if (p && p.catch) p.catch(() => {}); } catch (e) { /* noop */ }
+        return;
+      }
+      c.worker = worker;
+      const canvas = $('scanCanvas');
+      const result = await worker.recognize(canvas);
+      try { const p = worker.terminate(); if (p && p.catch) p.catch(() => {}); } catch (e) { /* noop */ }
+      c.worker = null;
+      if (scanCtx !== c || c.jobId !== jobId) return;
+      const text = tidyOcrText(result && result.data ? result.data.text : '');
+      c.running = false;
+      if (!text) {
+        c.ocrState = 'error';
+        c.error = '글자를 찾지 못했어요. 더 밝게 다시 찍거나 회전·보정을 바꿔 다시 시도해 보세요.';
+      } else {
+        c.ocrState = 'done';
+        c.ocrText = text;
+        c.progress = 1;
+        state.settings = state.settings || {};
+        state.settings.ocrUsedBefore = true;
+        saveState();
+      }
+      updateScanUi();
+    } catch (err) {
+      if (scanCtx !== c || c.jobId !== jobId) return;
+      c.running = false;
+      c.worker = null;
+      c.ocrState = 'error';
+      if (err && err.message === 'offline') {
+        c.error = '인터넷에 연결되어 있지 않아요. 첫 인식에는 인식 데이터 다운로드가 필요해요.';
+      } else if (err && (err.message === 'script load failed' || err.message === 'load failed')) {
+        c.error = '인식 프로그램을 불러오지 못했어요. 인터넷 연결을 확인한 뒤 다시 시도해 주세요.';
+      } else {
+        c.error = '글자 인식에 실패했어요. 다시 시도해 주세요.';
+      }
+      updateScanUi();
+    }
+  }
+
+  function insertOcrText(mode) {
+    const c = scanCtx;
+    if (!c || c.ocrState !== 'done') return;
+    const ta = $('ocrTextArea');
+    const text = tidyOcrText(ta ? ta.value : c.ocrText);
+    if (!text) {
+      showToast('넣을 텍스트가 없어요.');
+      return;
+    }
+    const row = (c.targetRow && document.contains(c.targetRow)) ? c.targetRow : currentQuoteTargetRow();
+    if (!row) {
+      showToast('문장 칸을 찾지 못했어요.');
+      return;
+    }
+    const quoteInput = row.querySelector('.quote-text-input');
+    if (!quoteInput) return;
+    const existing = quoteInput.value.trim();
+    if (mode === 'overwrite' || !existing) quoteInput.value = text;
+    else quoteInput.value = existing + '\n' + text;
+    closeScanSheet();
+    quoteInput.focus();
+    showToast('변환한 문장을 넣었어요. 오타를 확인해 보세요.');
   }
 
   /* ============================================================
@@ -1296,7 +1708,12 @@
       const bookId = ui.route.name === 'book' ? ui.route.bookId : null;
       switch (action) {
         case 'open-search': openSearchModal(); break;
-        case 'close-modal': closeModal(); break;
+        case 'close-modal': {
+          const ov = actionEl.closest('[data-overlay]');
+          if (ov && ov.dataset.modal === 'scan') closeScanSheet();
+          else closeModal();
+          break;
+        }
         case 'set-filter':
           ui.filter = actionEl.dataset.filter;
           render();
@@ -1340,11 +1757,49 @@
         case 'import-merge': applyImport('merge'); break;
         case 'import-overwrite': applyImport('overwrite'); break;
         case 'install-app': installApp(); break;
+        case 'scan-camera':
+        case 'scan-album': {
+          if (!logFormCtx) break;
+          let row = currentQuoteTargetRow();
+          if (!row) { addQuoteRow(); row = currentQuoteTargetRow(); }
+          if (row) lastQuoteRow = row;
+          const inp = $(action === 'scan-camera' ? 'scanCameraInput' : 'scanAlbumInput');
+          if (inp) inp.click();
+          break;
+        }
+        case 'scan-rotate':
+          if (scanCtx && !scanCtx.running && scanCtx.img) {
+            scanCtx.rotation = (scanCtx.rotation + 90) % 360;
+            resetScanOcrState();
+            renderScanPreview();
+            updateScanUi();
+          }
+          break;
+        case 'scan-enhance':
+          if (scanCtx && !scanCtx.running && scanCtx.img) {
+            scanCtx.enhance = !scanCtx.enhance;
+            resetScanOcrState();
+            renderScanPreview();
+            updateScanUi();
+          }
+          break;
+        case 'scan-run': startOcr(); break;
+        case 'scan-cancel': cancelOcr(); updateScanUi(); showToast('글자 인식을 취소했어요.'); break;
+        case 'scan-close': closeScanSheet(); break;
+        case 'scan-insert-append': insertOcrText('append'); break;
+        case 'scan-insert-overwrite': insertOcrText('overwrite'); break;
         default: break;
       }
       return;
     }
-    if (e.target.matches('[data-overlay]')) closeModal();
+    if (e.target.matches('[data-overlay]')) {
+      const root = $('modalRoot');
+      const overlays = root.querySelectorAll('.overlay');
+      if (overlays.length && overlays[overlays.length - 1] === e.target) {
+        if (e.target.dataset.modal === 'scan') closeScanSheet();
+        else closeModal();
+      }
+    }
   });
 
   document.addEventListener('submit', (e) => {
@@ -1382,11 +1837,25 @@
       const f = t.files && t.files[0];
       t.value = '';
       if (f) handleImportFile(f);
+    } else if (t.id === 'scanCameraInput' || t.id === 'scanAlbumInput') {
+      const f = t.files && t.files[0];
+      t.value = '';
+      if (f) openScanSheet(f);
+    }
+  });
+
+  document.addEventListener('focusin', (e) => {
+    const t = e.target;
+    if (t && t.classList && t.classList.contains('quote-text-input')) {
+      lastQuoteRow = t.closest('.quote-row');
     }
   });
 
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && $('modalRoot').innerHTML) closeModal();
+    if (e.key !== 'Escape') return;
+    const root = $('modalRoot');
+    if (root.querySelector('.overlay[data-modal="scan"]')) { closeScanSheet(); return; }
+    if (root.innerHTML) closeModal();
   });
 
   window.addEventListener('hashchange', () => render({ scrollTop: true }));

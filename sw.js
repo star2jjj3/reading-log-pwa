@@ -2,7 +2,7 @@
  * - 정적 자산만 캐시 (index/css/js/manifest/icons)
  * - 외부 책 검색 API(Google Books, Open Library)와 표지 이미지는 절대 가로채지 않음
  */
-const CACHE_NAME = 'reading-log-v1';
+const CACHE_NAME = 'reading-log-v2';
 const APP_SHELL = [
   './',
   './index.html',

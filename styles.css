@@ -630,6 +630,35 @@ img { display: block; max-width: 100%; }
 }
 .import-summary b { color: var(--text); }
 
+/* ---------- photo scan / OCR ---------- */
+.btn:disabled { opacity: 0.45; cursor: default; }
+.btn.is-toggle-on { border-color: var(--accent); color: var(--accent); background: var(--accent-tint); }
+.scan-actions { display: flex; gap: 8px; margin-top: 8px; }
+.scan-actions .btn { flex: 1; min-width: 0; padding: 0 8px; font-size: 13px; }
+.scan-preview-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 140px;
+  max-height: 46dvh;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #E9EEF4;
+  overflow: hidden;
+}
+.scan-canvas { display: block; width: auto; height: auto; max-width: 100%; max-height: 46dvh; background: #FFFFFF; }
+.scan-toolbar { display: flex; gap: 8px; margin-top: 10px; }
+.scan-toolbar .btn { flex: 1; min-width: 0; padding: 0 8px; font-size: 13px; }
+.ocr-progress { margin-top: 14px; }
+.ocr-progress .bar { height: 8px; }
+.ocr-progress .hint { margin-top: 6px; }
+.ocr-result { margin-top: 14px; }
+.sheet-foot.sheet-foot-3 .btn { padding: 0 6px; font-size: 13px; }
+.quote-row.is-scan-target { border-color: var(--accent); background: var(--accent-tint); }
+@media (max-width: 360px) {
+  .scan-actions .btn, .scan-toolbar .btn { font-size: 12px; padding: 0 4px; }
+}
+
 /* ---------- toast ---------- */
 .toast {
   position: fixed;
