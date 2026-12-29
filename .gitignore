@@ -1,0 +1,5 @@
+evidence/
+tools/
+qa/
+*.pyc
+.DS_Store
