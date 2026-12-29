@@ -1,8 +1,9 @@
 /* 독서 기록 — service worker
- * - 정적 자산만 캐시 (index/css/js/manifest/icons)
- * - 외부 책 검색 API(Google Books, Open Library)와 표지 이미지는 절대 가로채지 않음
+ * - 같은 출처의 정적 자산만 캐시 (index/css/js/manifest/icons)
+ * - 외부 요청(알라딘 프록시 Worker API, Google Books/Open Library, 알라딘 표지 이미지,
+ *   Tesseract.js CDN)은 절대 가로채지 않고 네트워크로 그대로 보낸다.
  */
-const CACHE_NAME = 'reading-log-v2';
+const CACHE_NAME = 'reading-log-v3';
 const APP_SHELL = [
   './',
   './index.html',

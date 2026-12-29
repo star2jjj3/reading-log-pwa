@@ -1,0 +1,9 @@
+name = "reading-log-aladin"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+# 시크릿/토큰 없음 — 공개 알라딘 HTML을 읽어 JSON으로 돌려주는 프록시.
+# 배포:
+#   npx wrangler deploy            (Cloudflare 로그인 상태에서)
+# 또는 Cloudflare 대시보드 → Workers & Pages → Create → Worker → 코드 붙여넣기.

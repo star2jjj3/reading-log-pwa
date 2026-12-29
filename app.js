@@ -7,6 +7,15 @@
    * ============================================================ */
   const STORAGE_KEY = 'reading_log_pwa_v1';
   const TESSERACT_CDN = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+  // 알라딘 검색/상세 프록시(Cloudflare Worker) 주소. 비어 있으면 Google Books → Open Library만 사용.
+  const ALADIN_API_BASE = 'https://reading-log-aladin.kimstella0222.workers.dev';
+  function apiBase() {
+    try {
+      const custom = localStorage.getItem('reading_log_api_base');
+      if (custom) return String(custom).trim().replace(/\/+$/, '');
+    } catch (e) { /* noop */ }
+    return ALADIN_API_BASE.replace(/\/+$/, '');
+  }
   const STATUS_ORDER = ['reading', 'toRead', 'finished'];
   const STATUS_LABEL = { reading: '읽는 중', toRead: '읽을 책', finished: '다 읽은 책' };
   const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
@@ -79,6 +88,9 @@
     image: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/>',
     rotate: '<path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/>',
     sparkle: '<path d="m12 3 1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z"/>',
+    calendar: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/>',
+    chevronLeft: '<path d="m15 18-6-6 6-6"/>',
+    chevronRight: '<path d="m9 18 6-6-6-6"/>',
   };
   function icon(name, size = 22) {
     return '<svg width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICONS[name] || '') + '</svg>';
@@ -103,6 +115,7 @@
         id: str(q.id) || uid('q_'),
         text: str(q.text),
         page: (q.page === null || q.page === undefined || q.page === '') ? null : Math.max(0, toInt(q.page, 0)),
+        note: str(q.note),
       })),
       createdAt: l.createdAt || new Date().toISOString(),
       updatedAt: l.updatedAt || l.createdAt || new Date().toISOString(),
@@ -116,6 +129,7 @@
       title: str(b.title) || '제목 없음',
       author: str(b.author),
       publisher: str(b.publisher),
+      isbn: str(b.isbn),
       totalPages: Math.max(0, toInt(b.totalPages, 0)),
       cover: normalizeCover(b.cover),
       status: STATUS_ORDER.includes(b.status) ? b.status : 'toRead',
@@ -164,6 +178,8 @@
     filter: 'reading',
     quoteSearch: '',
     quoteBookFilter: 'all',
+    year: new Date().getFullYear(),
+    yearView: 'grid',
   };
 
   let deferredPrompt = null;
@@ -218,7 +234,16 @@
   }
   document.addEventListener('error', (e) => {
     const t = e.target;
-    if (t && t.tagName === 'IMG' && t.hasAttribute('data-cover-img')) t.remove();
+    if (t && t.tagName === 'IMG' && t.hasAttribute('data-cover-img')) {
+      const base = apiBase();
+      const src = t.getAttribute('src') || '';
+      if (base && !t.dataset.coverProxy && /^https:\/\/image\.aladin\.co\.kr\//.test(src)) {
+        t.dataset.coverProxy = '1';
+        t.src = base + '/cover?url=' + encodeURIComponent(src);
+        return;
+      }
+      t.remove();
+    }
   }, true);
 
   /* ============================================================
@@ -229,6 +254,7 @@
     if (!raw) return { name: 'library' };
     const parts = raw.split('/');
     if (parts[0] === 'book' && parts[1]) return { name: 'book', bookId: decodeURIComponent(parts.slice(1).join('/')) };
+    if (parts[0] === 'year') return { name: 'year' };
     if (parts[0] === 'quotes') return { name: 'quotes' };
     if (parts[0] === 'settings') return { name: 'settings' };
     return { name: 'library' };
@@ -245,6 +271,9 @@
       h.innerHTML = '<a class="icon-btn" href="#/library" aria-label="서재로 돌아가기">' + icon('arrowLeft', 22) + '</a>' +
         '<div class="header-center">책 상세</div>' +
         '<button type="button" class="btn btn-sm" data-action="edit-book" data-book-id="' + escAttr(route.bookId) + '">수정</button>';
+    } else if (route.name === 'year') {
+      h.className = 'app-header';
+      h.innerHTML = '<h1 class="header-title">연력</h1>';
     } else if (route.name === 'quotes') {
       h.className = 'app-header';
       h.innerHTML = '<h1 class="header-title">문장</h1>';
@@ -258,6 +287,7 @@
     const active = route.name === 'book' ? 'library' : route.name;
     const tabs = [
       { key: 'library', label: '서재', href: '#/library', icon: 'book' },
+      { key: 'year', label: '연력', href: '#/year', icon: 'calendar' },
       { key: 'quotes', label: '문장', href: '#/quotes', icon: 'quote' },
       { key: 'settings', label: '설정', href: '#/settings', icon: 'settings' },
     ];
@@ -283,6 +313,7 @@
     let html = '';
     if (route.name === 'library') html = viewLibrary();
     else if (route.name === 'book') html = viewBook(getBook(route.bookId));
+    else if (route.name === 'year') html = viewYear();
     else if (route.name === 'quotes') html = viewQuotes();
     else html = viewSettings();
     viewEl.innerHTML = html;
@@ -357,7 +388,8 @@
       (log.note ? '<p class="log-note">' + esc(log.note) + '</p>' : '') +
       (quotes.length ? '<div class="quote-list">' + quotes.map((q) =>
         '<div class="quote-item"><span class="q-text">' + esc(q.text) + '</span>' +
-        (q.page !== null && q.page !== undefined ? '<span class="q-page">p.' + q.page + '</span>' : '') + '</div>'
+        (q.page !== null && q.page !== undefined ? '<span class="q-page">p.' + q.page + '</span>' : '') +
+        (q.note ? '<span class="q-note">' + esc(q.note) + '</span>' : '') + '</div>'
       ).join('') + '</div>' : '') +
       '<div class="log-actions">' +
         '<button type="button" class="btn-text" data-action="edit-log" data-log-id="' + escAttr(log.id) + '">수정</button>' +
@@ -375,7 +407,7 @@
         '<div class="hero-info">' +
           '<h2>' + esc(book.title) + '</h2>' +
           (book.author ? '<p class="meta">' + esc(book.author) + '</p>' : '') +
-          (book.publisher ? '<p class="meta">' + esc(book.publisher) + '</p>' : '') +
+          (book.publisher ? '<p class="meta">' + esc(book.publisher) + (book.isbn ? ' · ISBN ' + esc(book.isbn) : '') + '</p>' : (book.isbn ? '<p class="meta">ISBN ' + esc(book.isbn) + '</p>' : '')) +
           '<div class="progress-block">' +
             '<div class="progress-row"><div class="bar"><span style="width:' + p.pct + '%"></span></div><span class="progress-num">' + p.pct + '%</span></div>' +
             '<p class="progress-text">' + esc(progressText(book)) + '</p>' +
@@ -410,7 +442,7 @@
       for (const l of b.logs) {
         for (const q of (l.quotes || [])) {
           out.push({
-            id: q.id, text: q.text, page: q.page, date: l.date,
+            id: q.id, text: q.text, page: q.page, note: q.note || '', date: l.date,
             bookId: b.id, bookTitle: b.title, author: b.author, logId: l.id,
           });
         }
@@ -439,6 +471,7 @@
     return '<div class="quote-list-view">' + list.map((q) =>
       '<article class="quote-card">' +
         '<p class="q-text">' + esc(q.text) + '</p>' +
+        (q.note ? '<p class="q-note">' + esc(q.note) + '</p>' : '') +
         '<p class="q-meta"><strong>' + esc(q.bookTitle) + '</strong>' +
           (q.author ? ' · ' + esc(q.author) : '') +
           (q.page !== null && q.page !== undefined ? ' · p.' + q.page : '') +
@@ -482,6 +515,173 @@
   }
 
   /* ============================================================
+   * View: 연력 (1년 달력 — 날짜 칸마다 읽은 책 제목)
+   * ============================================================ */
+  function logsByDateInYear(year) {
+    const y = String(year);
+    const map = new Map();
+    for (const b of state.books) {
+      for (const l of b.logs) {
+        if (!l.date || l.date.slice(0, 4) !== y) continue;
+        if (!map.has(l.date)) map.set(l.date, []);
+        map.get(l.date).push({ book: b, log: l });
+      }
+    }
+    return map;
+  }
+
+  function uniqueBooksForDay(items) {
+    const seen = new Set();
+    const out = [];
+    for (const it of items) {
+      if (seen.has(it.book.id)) continue;
+      seen.add(it.book.id);
+      out.push(it.book);
+    }
+    return out;
+  }
+
+  function finishedCountInYear(year) {
+    const y = String(year);
+    let n = 0;
+    for (const b of state.books) {
+      if (b.status !== 'finished') continue;
+      const dates = b.logs.map((l) => l.date).filter(Boolean).sort();
+      const last = dates.length ? dates[dates.length - 1] : String(b.updatedAt || '').slice(0, 10);
+      if (last.slice(0, 4) === y) n += 1;
+    }
+    return n;
+  }
+
+  function dayCellHtml(ds, day, items) {
+    const today = ds === todayStr();
+    const base = 'cal-cell' + (today ? ' is-today' : '');
+    if (!items || !items.length) {
+      return '<div class="' + base + '" data-date="' + ds + '"><span class="cal-day">' + day + '</span></div>';
+    }
+    const books = uniqueBooksForDay(items);
+    const shown = books.slice(0, 2);
+    const multi = books.length > 1;
+    const badges = shown.map((b) =>
+      '<span class="cal-book' + (multi ? ' is-one-line' : '') + '">' + esc(b.title) + '</span>'
+    ).join('');
+    const more = books.length > 2 ? '<span class="cal-more">+' + (books.length - 2) + '</span>' : '';
+    const label = ds + ' ' + books.map((b) => b.title).join(', ');
+    return '<button type="button" class="' + base + ' has-log" data-action="open-day" data-date="' + ds + '" aria-label="' + escAttr(label) + '">' +
+      '<span class="cal-day">' + day + '</span>' + badges + more + '</button>';
+  }
+
+  function monthCardHtml(year, month, byDate) {
+    const first = new Date(year, month - 1, 1);
+    const startDow = first.getDay();
+    const daysInMonth = new Date(year, month, 0).getDate();
+    const cells = [];
+    for (let i = 0; i < startDow; i++) cells.push('<div class="cal-cell is-empty" aria-hidden="true"></div>');
+    let monthLogs = 0;
+    for (let d = 1; d <= daysInMonth; d++) {
+      const ds = year + '-' + pad2(month) + '-' + pad2(d);
+      const items = byDate.get(ds) || [];
+      monthLogs += items.length;
+      cells.push(dayCellHtml(ds, d, items));
+    }
+    while (cells.length % 7 !== 0) cells.push('<div class="cal-cell is-empty" aria-hidden="true"></div>');
+    const wd = WEEKDAYS.map((w, i) => '<span' + (i === 0 ? ' class="is-sun"' : i === 6 ? ' class="is-sat"' : '') + '>' + w + '</span>').join('');
+    return '<section class="card cal-month" data-month="' + month + '" aria-label="' + year + '년 ' + month + '월">' +
+      '<div class="cal-month-head"><h3>' + month + '월</h3>' +
+        (monthLogs ? '<span class="cal-month-count">' + monthLogs + '개 기록</span>' : '') + '</div>' +
+      '<div class="cal-weekdays" aria-hidden="true">' + wd + '</div>' +
+      '<div class="cal-grid">' + cells.join('') + '</div>' +
+    '</section>';
+  }
+
+  function yearListHtml(year, byDate) {
+    if (!byDate.size) {
+      return '<div class="empty is-compact"><h3>' + year + '년에는 아직 기록이 없어요</h3><p>책을 읽고 기록을 남기면 날짜별로 여기에 모여요.</p></div>';
+    }
+    const dates = Array.from(byDate.keys()).sort();
+    let html = '<div class="year-list">';
+    let curMonth = '';
+    dates.forEach((ds) => {
+      const m = ds.slice(5, 7);
+      if (m !== curMonth) {
+        curMonth = m;
+        html += '<h3 class="ym-h">' + Number(m) + '월</h3>';
+      }
+      const items = byDate.get(ds);
+      const books = uniqueBooksForDay(items);
+      const quoteCount = items.reduce((n, e) => n + ((e.log.quotes || []).length), 0);
+      html += '<button type="button" class="ym-row" data-action="open-day" data-date="' + ds + '">' +
+        '<span class="ym-date">' + esc(fmtDate(ds)) + '</span>' +
+        '<span class="ym-books">' + books.map((b) => '<span class="ym-book">' + esc(b.title) + '</span>').join('') + '</span>' +
+        '<span class="ym-meta">기록 ' + items.length + '개' + (quoteCount ? ' · 문장 ' + quoteCount + '개' : '') + ' ›</span>' +
+      '</button>';
+    });
+    return html + '</div>';
+  }
+
+  function viewYear() {
+    const year = ui.year;
+    const byDate = logsByDateInYear(year);
+    let logCount = 0;
+    byDate.forEach((arr) => { logCount += arr.length; });
+    const readDays = byDate.size;
+    const finished = finishedCountInYear(year);
+    const gridView = ui.yearView !== 'list';
+
+    let html = '<div class="year-head">' +
+        '<button type="button" class="icon-btn" data-action="year-prev" aria-label="이전 해">' + icon('chevronLeft', 22) + '</button>' +
+        '<div class="year-label" id="yearLabel">' + year + '년</div>' +
+        '<button type="button" class="icon-btn" data-action="year-next" aria-label="다음 해">' + icon('chevronRight', 22) + '</button>' +
+      '</div>' +
+      '<p class="year-summary" id="yearSummary">' + year + '년 · 읽은 날 ' + readDays + '일 · 기록 ' + logCount + '개 · 완독 ' + finished + '권</p>' +
+      '<div class="segmented year-toggle" role="group" aria-label="연력 보기 방식">' +
+        '<button type="button" data-action="year-view" data-view="grid" aria-pressed="' + gridView + '">격자 보기</button>' +
+        '<button type="button" data-action="year-view" data-view="list" aria-pressed="' + (!gridView) + '">한눈에 보기</button>' +
+      '</div>';
+
+    if (gridView) {
+      for (let m = 1; m <= 12; m++) html += monthCardHtml(year, m, byDate);
+    } else {
+      html += yearListHtml(year, byDate);
+    }
+    return html;
+  }
+
+  function openDaySheet(dateStr) {
+    if (!isDateStr(dateStr)) return;
+    const byDate = logsByDateInYear(dateStr.slice(0, 4));
+    const items = byDate.get(dateStr) || [];
+    if (!items.length) { showToast('이 날은 기록이 없어요.'); return; }
+    const sorted = items.slice().sort((a, b) =>
+      String(a.book.title).localeCompare(String(b.book.title), 'ko') || String(a.log.createdAt || '').localeCompare(String(b.log.createdAt || '')));
+    const body = sorted.map(({ book, log }) => {
+      const quotes = log.quotes || [];
+      return '<article class="day-entry">' +
+        '<div class="day-book">' + coverHtml(book.cover, book.title, 'cover-sm') +
+          '<div class="day-book-info">' +
+            '<h3>' + esc(book.title) + '</h3>' +
+            '<p class="meta">' + esc([book.author, book.publisher].filter(Boolean).join(' · ') || '저자 미입력') + '</p>' +
+            '<p class="log-pages">' + esc(logPageText(book, log.page)) + '</p>' +
+          '</div>' +
+          '<a class="btn btn-sm" href="#/book/' + escAttr(book.id) + '" data-action="day-book-link">책 보기</a>' +
+        '</div>' +
+        (log.note ? '<p class="log-note"><span class="day-note-label">그날의 감상</span>' + esc(log.note) + '</p>' : '') +
+        (quotes.length ? '<div class="quote-list">' + quotes.map((q) =>
+          '<div class="quote-item"><span class="q-text">' + esc(q.text) + '</span>' +
+          (q.page !== null && q.page !== undefined ? '<span class="q-page">p.' + q.page + '</span>' : '') +
+          (q.note ? '<span class="q-note">' + esc(q.note) + '</span>' : '') + '</div>'
+        ).join('') + '</div>' : '') +
+      '</article>';
+    }).join('');
+    openSheet(
+      '<div class="sheet-head"><h2 class="sheet-title">' + esc(fmtDate(dateStr)) + ' 독서</h2>' +
+        '<button type="button" class="icon-btn" data-action="close-modal" aria-label="닫기">' + icon('x', 22) + '</button></div>' +
+      '<div class="sheet-body"><div class="day-entries">' + body + '</div></div>' +
+      '<div class="sheet-foot"><button type="button" class="btn" data-action="close-modal">닫기</button></div>'
+    );
+  }
+
+  /* ============================================================
    * View: Settings
    * ============================================================ */
   function viewSettings() {
@@ -521,8 +721,8 @@
 
       '<h3 class="settings-h">사진 글자 인식</h3>' +
       '<section class="card setting-card">' +
-        '<h3>책 페이지를 찍어 문장으로</h3>' +
-        '<p>독서 기록의 ‘기억하고 싶은 문장’에서 사진을 찍거나 앨범에서 고르면, 기기 안에서 글자를 읽어 문장 칸에 채워요. 사진은 서버로 보내지 않고 저장되지 않아요.</p>' +
+        '<h3>책 페이지를 찍어 문장·감상으로</h3>' +
+        '<p>독서 기록의 ‘기억하고 싶은 문장’에서 사진을 찍거나 앨범·이미지 파일을 고르면 기기 안에서 글자를 읽어 문장으로 바꿔요. 스캔 결과에서 쪽수와 그 페이지의 감상까지 적어 바로 기록에 저장할 수 있고, 변환한 텍스트는 <b>.txt 파일</b>로 내려받아 보관할 수도 있어요. 사진은 서버로 보내지 않고 저장되지 않아요.</p>' +
         '<p class="hint">처음 한 번은 인식 프로그램(Tesseract.js)과 한국어 인식 데이터를 내려받아야 해서 인터넷이 필요해요. 이후에는 기기 브라우저에 저장된 데이터를 다시 써요.</p>' +
       '</section>' +
 
@@ -536,7 +736,7 @@
         '<p class="hint">기록은 서버로 보내지 않고 이 브라우저에만 저장됩니다.</p>' +
       '</section>' +
 
-      '<p class="app-foot">독서 기록 · v2.0.0<br>책 검색: Google Books → Open Library · 사진 글자 인식: Tesseract.js(기기 내 처리) · 오프라인 지원(PWA)</p>';
+      '<p class="app-foot">독서 기록 · v3.0.0<br>책 검색: 알라딘 → Google Books → Open Library · 사진 글자 인식: Tesseract.js(기기 내 처리) · 연력 달력 · 오프라인 지원(PWA)</p>';
   }
 
   /* ============================================================
@@ -665,6 +865,55 @@
     return out;
   }
 
+  function searchSourceLabel(source) {
+    if (source === 'aladin') return '알라딘';
+    if (source === 'google') return 'Google Books';
+    return 'Open Library';
+  }
+
+  async function fetchAladinSearch(q) {
+    const base = apiBase();
+    if (!base) throw new Error('aladin_unconfigured');
+    const data = await fetchJson(base + '/search?q=' + encodeURIComponent(q), 9000);
+    if (!data || !data.ok || !Array.isArray(data.results)) throw new Error('aladin_bad_response');
+    const out = [];
+    for (const r of data.results) {
+      const title = str(r.title);
+      const itemId = str(r.itemId);
+      if (!title || !itemId) continue;
+      out.push({
+        source: 'aladin',
+        sourceId: itemId,
+        itemId: itemId,
+        title: title,
+        subtitle: str(r.subtitle),
+        author: str(r.author),
+        publisher: str(r.publisher),
+        totalPages: 0,
+        cover: normalizeCover(r.cover),
+        year: str(r.year),
+        link: str(r.link),
+      });
+    }
+    return out;
+  }
+
+  async function fetchAladinDetail(itemId) {
+    const base = apiBase();
+    if (!base) throw new Error('aladin_unconfigured');
+    const data = await fetchJson(base + '/detail?itemId=' + encodeURIComponent(itemId), 9000);
+    if (!data || !data.ok) throw new Error('aladin_detail_failed');
+    return {
+      totalPages: Number(data.totalPages) > 0 ? Number(data.totalPages) : 0,
+      isbn: str(data.isbn),
+      cover: normalizeCover(data.cover),
+      title: str(data.title),
+      author: str(data.author),
+      publisher: str(data.publisher),
+      year: str(data.year),
+    };
+  }
+
   function searchResultsHtml() {
     if (search.loading) return '<div class="search-state">검색 중…</div>';
     if (search.error) {
@@ -676,7 +925,7 @@
       return '<div class="search-state">‘' + esc(search.query) + '’ 검색 결과가 없어요.<br>제목 일부만 넣거나 저자로 다시 찾아보세요.' +
         '<br><button type="button" class="btn" data-action="manual-add">직접 입력하기</button></div>';
     }
-    const src = search.source === 'google' ? 'Google Books' : 'Open Library';
+    const src = searchSourceLabel(search.source);
     return '<p class="result-source">' + src + ' 검색 결과 ' + search.results.length + '건</p>' +
       '<div class="result-list">' + search.results.map((r, i) => {
         const meta = [
@@ -689,6 +938,7 @@
           coverHtml(r.cover, r.title, 'cover-sm') +
           '<div class="result-info">' +
             '<h4 class="result-title">' + esc(r.title) + '</h4>' +
+            (r.subtitle ? '<p class="result-sub">' + esc(r.subtitle) + '</p>' : '') +
             '<p class="result-meta">' + esc(meta) + '</p>' +
           '</div>' +
           '<button type="button" class="btn btn-sm" data-action="pick-result" data-idx="' + i + '">선택</button>' +
@@ -719,25 +969,31 @@
     search.done = false;
     updateSearchResults();
 
+    let aladin = null;
     let google = null;
     let openlib = null;
+    let aladinFailed = false;
     let googleFailed = false;
     let openlibFailed = false;
-    try { google = await fetchGoogleBooks(q); } catch (e) { googleFailed = true; }
+    try { aladin = await fetchAladinSearch(q); } catch (e) { aladinFailed = true; }
     if (seq !== searchSeq) return;
-    if (!google || !google.length) {
-      try { openlib = await fetchOpenLibrary(q); } catch (e) { openlibFailed = true; }
+    if (!aladin || !aladin.length) {
+      try { google = await fetchGoogleBooks(q); } catch (e) { googleFailed = true; }
+      if (seq !== searchSeq) return;
     }
-    if (seq !== searchSeq) return;
+    if ((!aladin || !aladin.length) && (!google || !google.length)) {
+      try { openlib = await fetchOpenLibrary(q); } catch (e) { openlibFailed = true; }
+      if (seq !== searchSeq) return;
+    }
 
     search.loading = false;
     search.done = true;
-    const results = (google && google.length) ? google : (openlib || []);
+    const results = (aladin && aladin.length) ? aladin : ((google && google.length) ? google : (openlib || []));
     if (results.length) {
       search.results = results;
       search.source = results[0].source;
       search.error = null;
-    } else if (googleFailed && openlibFailed) {
+    } else if (aladinFailed && googleFailed && openlibFailed) {
       search.results = [];
       search.source = null;
       search.error = '책 정보를 불러오지 못했어요. 인터넷 연결을 확인하거나 직접 입력해 주세요.';
@@ -765,7 +1021,7 @@
           '<input id="searchInput" class="input" type="search" placeholder="책 제목이나 저자로 검색" enterkeyhint="search" aria-label="책 검색어">' +
           '<button type="submit" class="btn btn-primary">검색</button>' +
         '</form>' +
-        '<p class="search-note">Google Books에서 먼저 찾고, 결과가 없거나 불러오지 못하면 Open Library에서 다시 찾아요.</p>' +
+        '<p class="search-note">알라딘에서 먼저 찾고, 연결되지 않거나 결과가 없으면 Google Books와 Open Library에서 다시 찾아요.</p>' +
         '<div id="searchResults" class="search-results">' + searchResultsHtml() + '</div>' +
       '</div>' +
       '<div class="sheet-foot"><button type="button" class="btn btn-block" data-action="manual-add">' + icon('pencil', 16) + '검색 없이 직접 입력</button></div>'
@@ -784,19 +1040,25 @@
     if (mode === 'edit') {
       const b = getBook(opts.bookId);
       if (!b) return;
-      data = { title: b.title, author: b.author, publisher: b.publisher, totalPages: b.totalPages || '', cover: b.cover, status: b.status, currentPage: b.currentPage || '' };
+      data = { title: b.title, author: b.author, publisher: b.publisher, isbn: b.isbn || '', totalPages: b.totalPages || '', cover: b.cover, status: b.status, currentPage: b.currentPage || '' };
     } else {
       const pf = opts.prefill || {};
       data = {
-        title: pf.title || '', author: pf.author || '', publisher: pf.publisher || '',
+        title: pf.title || '', author: pf.author || '', publisher: pf.publisher || '', isbn: pf.isbn || '',
         totalPages: pf.totalPages || '', cover: pf.cover || '', status: 'toRead', currentPage: '',
       };
     }
-    bookFormCtx = { mode: mode, bookId: opts.bookId || null };
+    bookFormCtx = { mode: mode, bookId: opts.bookId || null, aladinItemId: null, aladinDetailDone: false };
 
-    const srcNote = (mode === 'add' && opts.prefill && opts.prefill.source)
-      ? '<div class="notice">' + (opts.prefill.source === 'google' ? 'Google Books' : 'Open Library') + '에서 가져온 정보예요. 빠진 항목은 여기서 채울 수 있어요.</div>'
-      : '';
+    let srcNote = '';
+    if (mode === 'add' && opts.prefill && opts.prefill.source) {
+      if (opts.prefill.source === 'aladin') {
+        srcNote = '<div class="notice" id="bookFormNotice">알라딘에서 가져온 정보예요. 쪽수·표지를 불러오는 중…</div>';
+        bookFormCtx.aladinItemId = opts.prefill.itemId || null;
+      } else {
+        srcNote = '<div class="notice" id="bookFormNotice">' + searchSourceLabel(opts.prefill.source) + '에서 가져온 정보예요. 빠진 항목은 여기서 채울 수 있어요.</div>';
+      }
+    }
 
     openSheet(
       '<div class="sheet-head"><h2 class="sheet-title">' + (mode === 'edit' ? '책 정보 수정' : '책 추가') + '</h2>' +
@@ -810,6 +1072,8 @@
             '<input id="bfAuthor" class="input" type="text" maxlength="120" value="' + escAttr(data.author) + '" placeholder="저자 (선택)"></div>' +
           '<div class="field"><label class="field-label" for="bfPublisher">출판사</label>' +
             '<input id="bfPublisher" class="input" type="text" maxlength="120" value="' + escAttr(data.publisher) + '" placeholder="출판사 (선택)"></div>' +
+          '<div class="field"><label class="field-label" for="bfIsbn">ISBN (선택)</label>' +
+            '<input id="bfIsbn" class="input" type="text" inputmode="numeric" maxlength="20" value="' + escAttr(data.isbn) + '" placeholder="예: 9791168343443"></div>' +
           '<div class="field"><label class="field-label" for="bfTotal">총 페이지 수</label>' +
             '<input id="bfTotal" class="input" type="number" inputmode="numeric" min="0" max="20000" step="1" value="' + escAttr(data.totalPages) + '" placeholder="예: 416"></div>' +
           '<div class="field"><label class="field-label" for="bfCover">표지 이미지 URL</label>' +
@@ -830,6 +1094,42 @@
       '</form>'
     );
     updateBookFormHint();
+    if (mode === 'add' && bookFormCtx && bookFormCtx.aladinItemId) applyAladinDetail(bookFormCtx.aladinItemId);
+  }
+
+  async function applyAladinDetail(itemId) {
+    const ctx = bookFormCtx;
+    if (!ctx || ctx.mode !== 'add' || ctx.aladinDetailDone) return;
+    ctx.aladinDetailDone = true;
+    const noticeEl = $('bookFormNotice');
+    try {
+      const d = await fetchAladinDetail(itemId);
+      if (bookFormCtx !== ctx || !document.getElementById('bookForm')) return;
+      const filled = [];
+      if (d.totalPages > 0 && !$('bfTotal').value.trim()) {
+        $('bfTotal').value = d.totalPages;
+        filled.push(d.totalPages + '쪽');
+      }
+      if (d.isbn && !$('bfIsbn').value.trim()) $('bfIsbn').value = d.isbn;
+      if (d.cover) {
+        const cur = $('bfCover').value.trim();
+        if (!cur || (/\/cover\d+\//i.test(cur) && !/\/cover500\//i.test(cur))) {
+          $('bfCover').value = d.cover;
+          filled.push('표지');
+        }
+      }
+      if (d.author && !$('bfAuthor').value.trim()) $('bfAuthor').value = d.author;
+      if (d.publisher && !$('bfPublisher').value.trim()) $('bfPublisher').value = d.publisher;
+      updateBookFormHint();
+      if (noticeEl) {
+        noticeEl.textContent = filled.length
+          ? '알라딘에서 가져왔어요. ' + filled.join('·') + ' 정보를 자동으로 채웠어요. 빠진 항목은 여기서 채울 수 있어요.'
+          : '알라딘에서 가져온 정보예요. 빠진 항목은 여기서 채울 수 있어요.';
+      }
+    } catch (e) {
+      if (bookFormCtx !== ctx || !document.getElementById('bookForm')) return;
+      if (noticeEl) noticeEl.textContent = '알라딘 상세 정보를 불러오지 못했어요. 쪽수는 직접 입력할 수 있어요.';
+    }
   }
 
   function updateBookFormHint() {
@@ -863,6 +1163,7 @@
     const title = $('bfTitle').value.trim();
     const author = $('bfAuthor').value.trim();
     const publisher = $('bfPublisher').value.trim();
+    const isbn = $('bfIsbn') ? $('bfIsbn').value.trim() : '';
     const totalRaw = $('bfTotal').value.trim();
     const coverRaw = $('bfCover').value.trim();
     const status = $('bfStatus').value;
@@ -886,7 +1187,7 @@
       const book = getBook(bookFormCtx.bookId);
       if (!book) return;
       Object.assign(book, {
-        title: title, author: author, publisher: publisher, totalPages: totalPages,
+        title: title, author: author, publisher: publisher, isbn: isbn, totalPages: totalPages,
         cover: cover, status: STATUS_ORDER.includes(status) ? status : 'toRead',
         currentPage: Math.max(0, currentPage), updatedAt: now,
       });
@@ -899,7 +1200,7 @@
     }
 
     const book = normalizeBook({
-      id: uid('b_'), title: title, author: author, publisher: publisher,
+      id: uid('b_'), title: title, author: author, publisher: publisher, isbn: isbn,
       totalPages: totalPages, cover: cover, status: STATUS_ORDER.includes(status) ? status : 'toRead',
       currentPage: Math.max(0, currentPage), createdAt: now, updatedAt: now, logs: [],
     });
@@ -924,6 +1225,7 @@
     return '<div class="quote-row">' +
       '<div class="quote-row-label">문장</div>' +
       '<textarea class="textarea quote-text-input" rows="2" maxlength="2000" placeholder="기억하고 싶은 문장을 그대로 적어 보세요">' + esc(q.text || '') + '</textarea>' +
+      '<textarea class="textarea quote-note-input" rows="2" maxlength="1000" aria-label="이 문장에 대한 감상·느낌" placeholder="이 문장을 읽고 든 감상·느낌 (선택)">' + esc(q.note || '') + '</textarea>' +
       '<div class="quote-row-foot">' +
         '<input class="input quote-page-input" type="number" inputmode="numeric" min="0" step="1" placeholder="쪽수" value="' + escAttr(pageVal) + '" aria-label="문장 쪽수">' +
         '<button type="button" class="btn-text" data-action="remove-quote-row">삭제</button>' +
@@ -1029,7 +1331,7 @@
             '</div>' +
             '<input type="file" id="scanCameraInput" class="visually-hidden" accept="image/*" capture="environment">' +
             '<input type="file" id="scanAlbumInput" class="visually-hidden" accept="image/*">' +
-            '<p class="hint">문장마다 쪽수를 함께 적어 두면 문장 탭에서 찾기 쉬워요. 책 페이지를 사진으로 찍으면 글자를 읽어 문장 칸에 채워요.</p>' +
+            '<p class="hint scan-hint">책 페이지를 <b>사진으로 찍거나</b>(사진 찍어 스캔), 앨범의 <b>스크린샷·이미지 파일</b>을 고르면(앨범에서 선택) 글자를 읽어 문장으로 바꿔요. 스캔 결과에서 쪽수와 이 페이지의 감상을 적어 바로 저장하거나, 텍스트를 <b>.txt 파일</b>로도 내려받을 수 있어요.</p>' +
           '</div>' +
           '<p class="form-error" id="logFormError"></p>' +
         '</div>' +
@@ -1100,7 +1402,7 @@
         const n = toInt(pRaw, -1);
         if (n >= 0) qp = n;
       }
-      quotes.push({ id: uid('q_'), text: text, page: qp });
+      quotes.push({ id: uid('q_'), text: text, page: qp, note: (row.querySelector('.quote-note-input') ? row.querySelector('.quote-note-input').value.trim() : '') });
     });
     if (page === null && !note && quotes.length === 0) {
       return fail('쪽수·감상·문장 중 하나는 적어 주세요.');
@@ -1246,8 +1548,20 @@
         '</div>' +
         '<p class="form-error" id="scanError"></p>' +
         '<div class="ocr-result" id="ocrResult" hidden>' +
-          '<label class="field-label" for="ocrTextArea">변환된 텍스트 — 오타를 고친 뒤 문장 칸에 넣으세요</label>' +
+          '<div class="ocr-result-head">' +
+            '<label class="field-label" for="ocrTextArea">변환된 텍스트 — 오타를 고치고 저장하세요</label>' +
+            '<button type="button" class="btn btn-sm txt-save-btn" data-action="scan-save-txt">' + icon('download', 16) + '텍스트(.txt)로 저장</button>' +
+          '</div>' +
           '<textarea id="ocrTextArea" class="textarea" rows="5" maxlength="4000"></textarea>' +
+          '<div class="ocr-fields">' +
+            '<div class="field ocr-field-page">' +
+              '<label class="field-label" for="ocrPageInput">이 페이지 쪽수</label>' +
+              '<input id="ocrPageInput" class="input" type="number" inputmode="numeric" min="0" step="1" placeholder="예: 42"></div>' +
+            '<div class="field ocr-field-note">' +
+              '<label class="field-label" for="ocrNoteInput">이 페이지 감상·느낌</label>' +
+              '<textarea id="ocrNoteInput" class="textarea" rows="3" maxlength="2000" placeholder="이 문장을 읽고 든 생각이나 느낌을 적어 보세요 (선택)"></textarea>' +
+              '<p class="hint">내용은 저장하거나 텍스트 파일로 내려받기 전까지만 기기에 머물러요.</p></div>' +
+          '</div>' +
         '</div>' +
       '</div>' +
       '<div class="sheet-foot" id="scanFoot"></div>';
@@ -1376,6 +1690,15 @@
     const ta = $('ocrTextArea');
     if (res) res.hidden = c.ocrState !== 'done';
     if (ta && document.activeElement !== ta) ta.value = c.ocrText || '';
+    if (c.ocrState === 'done' && !c.fieldsPrefilled) {
+      c.fieldsPrefilled = true;
+      const row = (c.targetRow && document.contains(c.targetRow)) ? c.targetRow : null;
+      const rowPage = row && row.querySelector('.quote-page-input') ? row.querySelector('.quote-page-input').value.trim() : '';
+      const pageEl = $('ocrPageInput');
+      if (pageEl && !pageEl.value && rowPage) pageEl.value = rowPage;
+      const noteEl = $('ocrNoteInput');
+      if (noteEl && !noteEl.value && row && row.querySelector('.quote-note-input')) noteEl.value = row.querySelector('.quote-note-input').value || '';
+    }
     const foot = $('scanFoot');
     if (!foot) return;
     if (running) {
@@ -1384,16 +1707,13 @@
     } else if (c.ocrState === 'done') {
       const row = (c.targetRow && document.contains(c.targetRow)) ? c.targetRow : null;
       const existing = row ? String(row.querySelector('.quote-text-input').value || '').trim() : '';
-      if (existing) {
-        foot.className = 'sheet-foot sheet-foot-3';
-        foot.innerHTML = '<button type="button" class="btn" data-action="scan-close">취소</button>' +
-          '<button type="button" class="btn" data-action="scan-insert-overwrite">덮어쓰기</button>' +
-          '<button type="button" class="btn btn-primary" data-action="scan-insert-append">이어 붙이기</button>';
-      } else {
-        foot.className = 'sheet-foot';
-        foot.innerHTML = '<button type="button" class="btn" data-action="scan-close">취소</button>' +
-          '<button type="button" class="btn btn-primary" data-action="scan-insert-append">문장 칸에 넣기</button>';
-      }
+      foot.className = 'sheet-foot is-column';
+      foot.innerHTML = '<button type="button" class="btn btn-primary btn-block" data-action="scan-save-record">문장·감상 저장</button>' +
+        '<div class="sheet-foot-row">' +
+          '<button type="button" class="btn" data-action="scan-close">취소</button>' +
+          (existing ? '<button type="button" class="btn" data-action="scan-insert-overwrite">덮어쓰기</button>' : '') +
+          '<button type="button" class="btn" data-action="scan-insert-append">문장 칸에 넣기</button>' +
+        '</div>';
     } else {
       foot.className = 'sheet-foot';
       const label = c.error ? '다시 시도' : '텍스트로 변환';
@@ -1497,12 +1817,27 @@
     }
   }
 
+  function readScanResult() {
+    const c = scanCtx;
+    if (!c) return { text: '', page: null, note: '' };
+    const ta = $('ocrTextArea');
+    const text = tidyOcrText(ta ? ta.value : c.ocrText);
+    let page = null;
+    const pageRaw = $('ocrPageInput') ? $('ocrPageInput').value.trim() : '';
+    if (pageRaw !== '') {
+      const n = toInt(pageRaw, -1);
+      if (n >= 0) page = n;
+    }
+    const noteEl = $('ocrNoteInput');
+    const note = noteEl ? noteEl.value.trim() : '';
+    return { text: text, page: page, note: note };
+  }
+
   function insertOcrText(mode) {
     const c = scanCtx;
     if (!c || c.ocrState !== 'done') return;
-    const ta = $('ocrTextArea');
-    const text = tidyOcrText(ta ? ta.value : c.ocrText);
-    if (!text) {
+    const r = readScanResult();
+    if (!r.text) {
       showToast('넣을 텍스트가 없어요.');
       return;
     }
@@ -1514,11 +1849,122 @@
     const quoteInput = row.querySelector('.quote-text-input');
     if (!quoteInput) return;
     const existing = quoteInput.value.trim();
-    if (mode === 'overwrite' || !existing) quoteInput.value = text;
-    else quoteInput.value = existing + '\n' + text;
+    if (mode === 'overwrite' || !existing) quoteInput.value = r.text;
+    else quoteInput.value = existing + '\n' + r.text;
+    if (r.page !== null) {
+      const qi = row.querySelector('.quote-page-input');
+      if (qi) qi.value = r.page;
+    }
+    if (r.note) {
+      const ni = row.querySelector('.quote-note-input');
+      if (ni) {
+        const en = ni.value.trim();
+        ni.value = !en ? r.note : (en.includes(r.note) ? en : en + '\n' + r.note);
+      }
+    }
     closeScanSheet();
     quoteInput.focus();
-    showToast('변환한 문장을 넣었어요. 오타를 확인해 보세요.');
+    showToast('변환한 문장과 감상을 넣었어요. 오타를 확인하고 저장을 눌러 주세요.');
+  }
+
+  function saveScanToRecord() {
+    const c = scanCtx;
+    if (!c || c.ocrState !== 'done' || !logFormCtx) {
+      showToast('독서 기록 화면에서 다시 시도해 주세요.');
+      return;
+    }
+    const r = readScanResult();
+    if (!r.text && !r.note) {
+      showToast('변환된 텍스트가 없어요.');
+      return;
+    }
+    const book = getBook(logFormCtx.bookId);
+    if (r.page !== null && book && book.totalPages > 0 && r.page > book.totalPages) {
+      showToast('총 페이지(' + book.totalPages + '쪽)보다 큰 쪽수예요.');
+      return;
+    }
+    const row = (c.targetRow && document.contains(c.targetRow)) ? c.targetRow : currentQuoteTargetRow();
+    if (!row) {
+      showToast('문장 칸을 찾지 못했어요.');
+      return;
+    }
+    const quoteInput = row.querySelector('.quote-text-input');
+    if (!quoteInput) return;
+    if (r.text) {
+      const existing = quoteInput.value.trim();
+      quoteInput.value = !existing ? r.text : (existing === r.text ? existing : existing + '\n' + r.text);
+    }
+    if (r.page !== null) {
+      const qi = row.querySelector('.quote-page-input');
+      if (qi) qi.value = r.page;
+      const lp = $('logPageInput');
+      if (lp) {
+        const cur = lp.value.trim() === '' ? -1 : toInt(lp.value, -1);
+        if (r.page > cur) lp.value = r.page;
+        updateLogPageHint();
+      }
+    }
+    if (r.note) {
+      const ni = row.querySelector('.quote-note-input');
+      if (ni) {
+        const en = ni.value.trim();
+        ni.value = !en ? r.note : (en.includes(r.note) ? en : en + '\n' + r.note);
+      }
+    }
+    closeScanSheet();
+    submitLogForm();
+    if (!$('logForm')) showToast('스캔한 문장과 감상을 기록에 저장했어요.');
+  }
+
+  function downloadTextFile(filename, text) {
+    const blob = new Blob(['\ufeff' + text], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    a.rel = 'noopener';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+  }
+
+  function buildScanTxt() {
+    const r = readScanResult();
+    const book = logFormCtx ? getBook(logFormCtx.bookId) : null;
+    const dateEl = $('logDateInput');
+    const date = (dateEl && dateEl.value) || todayStr();
+    const lines = [];
+    if (book) {
+      lines.push('책: ' + book.title + (book.author ? ' / ' + book.author : ''));
+      if (book.publisher) lines.push('출판사: ' + book.publisher);
+      if (book.isbn) lines.push('ISBN: ' + book.isbn);
+    }
+    lines.push('날짜: ' + date + (r.page !== null ? ' · ' + r.page + '쪽' : ''));
+    lines.push('');
+    lines.push('[문장]');
+    lines.push(r.text || '');
+    if (r.note) {
+      lines.push('');
+      lines.push('[이 페이지 감상·느낌]');
+      lines.push(r.note);
+    }
+    const rawTitle = (book ? book.title : '독서기록').replace(/[\\/:*?"<>|\s]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 30) || '독서기록';
+    const filename = '독서기록_' + rawTitle + (r.page !== null ? '_p' + r.page : '') + '_' + date + '.txt';
+    return { filename: filename, text: lines.join('\n') + '\n' };
+  }
+
+  function saveScanTxt() {
+    const c = scanCtx;
+    if (!c || c.ocrState !== 'done') return;
+    const r = readScanResult();
+    if (!r.text && !r.note) {
+      showToast('저장할 텍스트가 없어요.');
+      return;
+    }
+    const file = buildScanTxt();
+    downloadTextFile(file.filename, file.text);
+    showToast('텍스트 파일(.txt)로 저장했어요.');
   }
 
   /* ============================================================
@@ -1718,6 +2164,24 @@
           ui.filter = actionEl.dataset.filter;
           render();
           break;
+        case 'year-prev':
+          ui.year = Math.max(1990, ui.year - 1);
+          render();
+          break;
+        case 'year-next':
+          ui.year = Math.min(2100, ui.year + 1);
+          render();
+          break;
+        case 'year-view':
+          ui.yearView = actionEl.dataset.view === 'list' ? 'list' : 'grid';
+          render();
+          break;
+        case 'open-day':
+          openDaySheet(actionEl.dataset.date || '');
+          break;
+        case 'day-book-link':
+          closeModal();
+          break;
         case 'manual-add':
           closeModal();
           openBookForm({ mode: 'add' });
@@ -1788,6 +2252,8 @@
         case 'scan-close': closeScanSheet(); break;
         case 'scan-insert-append': insertOcrText('append'); break;
         case 'scan-insert-overwrite': insertOcrText('overwrite'); break;
+        case 'scan-save-record': saveScanToRecord(); break;
+        case 'scan-save-txt': saveScanTxt(); break;
         default: break;
       }
       return;

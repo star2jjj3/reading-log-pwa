@@ -1,0 +1,421 @@
+{
+ "queries": {
+  "돈의 심리학": {
+   "search": [
+    {
+     "itemId": "383315006",
+     "title": "돈의 심리학 (50만 부 기념 뉴 에디션)",
+     "subtitle": "당신은 왜 부자가 되지 못했는가 (보너스 스토리 수록)",
+     "author": "모건 하우절",
+     "publisher": "인플루엔셜",
+     "year": "2021",
+     "cover": "https://image.aladin.co.kr/product/38331/50/cover500/k192034444_1.jpg",
+     "link": "https://www.aladin.co.kr/shop/wproduct.aspx?ItemId=383315006"
+    },
+    {
+     "itemId": "365985577",
+     "title": "부의 심리학",
+     "subtitle": "부자가 되려면 반드시 알아야 할 돈의 속성",
+     "author": "김경일",
+     "publisher": "포레스트북스",
+     "year": "2025",
+     "cover": "https://image.aladin.co.kr/product/36598/55/cover500/k822030766_1.jpg",
+     "link": "https://www.aladin.co.kr/shop/wproduct.aspx?ItemId=365985577"
+    },
+    {
+     "itemId": "383315548",
+     "title": "[세트] 돈의 심리학 (50만 부 기념 뉴 에디션) + 돈의 방정식 - 전2권",
+     "subtitle": "",
+     "author": "모건 하우절",
+     "publisher": "인플루엔셜",
+     "year": "2021",
+     "cover": "https://image.aladin.co.kr/product/38331/55/cover500/k222034444_1.jpg",
+     "link": "https://www.aladin.co.kr/shop/wproduct.aspx?ItemId=383315548"
+    },
+    {
+     "itemId": "334061481",
+     "title": "불변의 법칙",
+     "subtitle": "절대 변하지 않는 것들에 대한 23가지 이야기",
+     "author": "모건 하우절",
+     "publisher": "서삼독",
+     "year": "2024",
+     "cover": "https://image.aladin.co.kr/product/33406/14/cover500/k272938139_2.jpg",
+     "link": "https://www.aladin.co.kr/shop/wproduct.aspx?ItemId=334061481"
+    },
+    {
+     "itemId": "317250856",
+     "title": "상식을 뒤엎는 돈의 심리학",
+     "subtitle": "돈을 보는 관점이 그 사람의 인생을 좌우한다",
+     "author": "저우신위에",
+     "publisher": "미디어숲",
+     "year": "2023",
+     "cover": "https://image.aladin.co.kr/product/31725/8/cover500/k752833893_1.jpg",
+     "link": "https://www.aladin.co.kr/shop/wproduct.aspx?ItemId=317250856"
+    },
+    {
+     "itemId": "102158017",
+     "title": "돈의 심리학(50만부 뉴에디션) + 불변의 법칙 전2권 세트 모건 하우절의 경제학",
+     "subtitle": "",
+     "author": "모건 하우절",
+     "publisher": "인플루엔셜",
+     "year": "2024",
+     "cover": "https://image.aladin.co.kr/product/10215/80/cover500/scm14704930097.jpg",
+     "link": "https://www.aladin.co.kr/shop/wproduct.aspx?ItemId=102158017"
+    },
+    {
+     "itemId": "389318049",
+     "title": "[세트] 돈의 심리학 (50만 부 기념 뉴 에디션) + 투자 불패의 법칙 - 전2권",
+     "subtitle": "",
+     "author": "배리 리트홀츠 , 모건 하우절",
+     "publisher": "인플루엔셜",
+     "year": "2026",
+     "cover": "https://image.aladin.co.kr/product/38931/80/cover500/k002137815_1.jpg",
+     "link": "https://www.aladin.co.kr/shop/wproduct.aspx?ItemId=389318049"
+    },
+    {
+     "itemId": "345358525",
+     "title": "돈의 뇌과학",
+     "subtitle": "뇌과학과 심리학으로 부를 끌어당기는 6가지 비밀",
+     "author": "우에하라 치카코",
+     "publisher": "동양북스(동양문고)",
+     "year": "2024",
+     "cover": "https://image.aladin.co.kr/product/34535/85/cover500/k592932957_1.jpg",
+     "link": "https://www.aladin.co.kr/shop/wproduct.aspx?ItemId=345358525"
+    },
+    {
+     "itemId": "266122485",
+     "title": "심리학이 돈을 말하다",
+     "subtitle": "당신의 부에 영향을 미치는 돈의 심리학",
+     "author": "저우신위에",
+     "publisher": "미디어숲",
+     "year": "2021",
+     "cover": "https://image.aladin.co.kr/product/26612/24/cover500/k922739030_1.jpg",
+     "link": "https://www.aladin.co.kr/shop/wproduct.aspx?ItemId=266122485"
+    },
+    {
+     "itemId": "329910369",
+     "title": "돈의 심리학",
+     "subtitle": "",
+     "author": "임정희 , 남궁청완 , 박송인 , 이선희 , 정창교 , 김남선 , 이영권 , 한숙희 , 이현준",
+     "publisher": "지식과감성#",
+     "year": "2023",
+     "cover": "https://image.aladin.co.kr/product/32991/3/cover500/k552936653_1.jpg",
+     "link": "https://www.aladin.co.kr/shop/wproduct.aspx?ItemId=329910369"
+    }
+   ],
+   "details": [
+    {
+     "itemId": "383315006",
+     "title": "돈의 심리학 (50만 부 기념 뉴 에디션)",
+     "subtitle": "",
+     "author": "모건 하우절",
+     "publisher": "인플루엔셜",
+     "year": "2021",
+     "totalPages": 416,
+     "isbn": "9791168343443",
+     "cover": "https://image.aladin.co.kr/product/38331/50/cover500/k192034444_1.jpg"
+    },
+    {
+     "itemId": "365985577",
+     "title": "부의 심리학",
+     "subtitle": "",
+     "author": "김경일",
+     "publisher": "포레스트북스",
+     "year": "2025",
+     "totalPages": 292,
+     "isbn": "9791194530466",
+     "cover": "https://image.aladin.co.kr/product/36598/55/cover500/k822030766_1.jpg"
+    },
+    {
+     "itemId": "383315548",
+     "title": "[세트] 돈의 심리학 (50만 부 기념 뉴 에디션) + 돈의 방정식 - 전2권",
+     "subtitle": "",
+     "author": "모건 하우절",
+     "publisher": "인플루엔셜",
+     "year": "2021",
+     "totalPages": 788,
+     "isbn": "",
+     "cover": "https://image.aladin.co.kr/product/38331/55/cover500/k222034444_1.jpg"
+    }
+   ]
+  },
+  "사피엔스": {
+   "search": [
+    {
+     "itemId": "314240466",
+     "title": "사피엔스",
+     "subtitle": "유인원에서 사이보그까지, 인간 역사의 대담하고 위대한 질문",
+     "author": "유발 하라리",
+     "publisher": "김영사",
+     "year": "2023",
+     "cover": "https://image.aladin.co.kr/product/31424/4/cover500/k482832219_1.jpg",
+     "link": "https://www.aladin.co.kr/shop/wproduct.aspx?ItemId=314240466"
+    },
+    {
+     "itemId": "406163528",
+     "title": "한반도 사피엔스",
+     "subtitle": "얼음, 청동, 뼈 그리고 한국인",
+     "author": "이진옥 , 박정재",
+     "publisher": "김영사",
+     "year": "2026",
+     "cover": "https://image.aladin.co.kr/product/40616/35/cover500/k012131132_1.jpg",
+     "link": "https://www.aladin.co.kr/shop/wproduct.aspx?ItemId=406163528"
+    },
+    {
+     "itemId": "256860565",
+     "title": "사피엔스 : 그래픽 히스토리 Vol.1",
+     "subtitle": "인류의 탄생",
+     "author": "유발 하라리",
+     "publisher": "김영사",
+     "year": "2020",
+     "cover": "https://image.aladin.co.kr/product/25686/5/cover500/8934991321_1.jpg",
+     "link": "https://www.aladin.co.kr/shop/wproduct.aspx?ItemId=256860565"
+    },
+    {
+     "itemId": "184536718",
+     "title": "포노 사피엔스",
+     "subtitle": "스마트폰이 낳은 신인류",
+     "author": "최재붕",
+     "publisher": "쌤앤파커스",
+     "year": "2019",
+     "cover": "https://image.aladin.co.kr/product/18453/67/cover500/8965707692_2.jpg",
+     "link": "https://www.aladin.co.kr/shop/wproduct.aspx?ItemId=184536718"
+    },
+    {
+     "itemId": "270457397",
+     "title": "10대를 위한 사피엔스",
+     "subtitle": "한 번에 정리하는 인류 문명의 역사",
+     "author": "벵트 에릭 엥홀름",
+     "publisher": "미래엔아이세움",
+     "year": "2021",
+     "cover": "https://image.aladin.co.kr/product/27045/73/cover500/k862731787_2.jpg",
+     "link": "https://www.aladin.co.kr/shop/wproduct.aspx?ItemId=270457397"
+    },
+    {
+     "itemId": "308632457",
+     "title": "사피엔스 (양장 특별판)",
+     "subtitle": "",
+     "author": "유발 하라리",
+     "publisher": "김영사",
+     "year": "2023",
+     "cover": "https://image.aladin.co.kr/product/30863/24/cover500/8934943238_1.jpg",
+     "link": "https://www.aladin.co.kr/shop/wproduct.aspx?ItemId=308632457"
+    },
+    {
+     "itemId": "283355505",
+     "title": "사피엔스 : 그래픽 히스토리 Vol.2",
+     "subtitle": "문명의 기둥",
+     "author": "유발 하라리",
+     "publisher": "김영사",
+     "year": "2021",
+     "cover": "https://image.aladin.co.kr/product/28335/55/cover500/8934944188_1.jpg",
+     "link": "https://www.aladin.co.kr/shop/wproduct.aspx?ItemId=283355505"
+    },
+    {
+     "itemId": "344544259",
+     "title": "[세트] 만화로 보는 사피엔스 + 3분 철학 + 만화로 읽는 수능 고전 시가 - 전3권",
+     "subtitle": "",
+     "author": "이가영 , 김재훈 , 서정욱",
+     "publisher": "알라딘 이벤트",
+     "year": "2015",
+     "cover": "https://image.aladin.co.kr/product/34454/42/cover500/k072932439_1.jpg",
+     "link": "https://www.aladin.co.kr/shop/wproduct.aspx?ItemId=344544259"
+    },
+    {
+     "itemId": "338040640",
+     "title": "사피엔스 : 그래픽 히스토리 Vol.3",
+     "subtitle": "역사의 배후",
+     "author": "유발 하라리",
+     "publisher": "김영사",
+     "year": "2024",
+     "cover": "https://image.aladin.co.kr/product/33804/6/cover500/8934935731_1.jpg",
+     "link": "https://www.aladin.co.kr/shop/wproduct.aspx?ItemId=338040640"
+    },
+    {
+     "itemId": "393809247",
+     "title": "사피엔스 : 그래픽 히스토리 Vol.4",
+     "subtitle": "혁명의 시대",
+     "author": "유발 하라리",
+     "publisher": "김영사",
+     "year": "2026",
+     "cover": "https://image.aladin.co.kr/product/39380/92/cover500/k152139871_1.jpg",
+     "link": "https://www.aladin.co.kr/shop/wproduct.aspx?ItemId=393809247"
+    }
+   ],
+   "details": [
+    {
+     "itemId": "314240466",
+     "title": "사피엔스",
+     "subtitle": "",
+     "author": "유발 하라리",
+     "publisher": "김영사",
+     "year": "2023",
+     "totalPages": 648,
+     "isbn": "9788934972464",
+     "cover": "https://image.aladin.co.kr/product/31424/4/cover500/k482832219_1.jpg"
+    },
+    {
+     "itemId": "406163528",
+     "title": "한반도 사피엔스",
+     "subtitle": "",
+     "author": "이진옥",
+     "publisher": "김영사",
+     "year": "2026",
+     "totalPages": 328,
+     "isbn": "9791173328800",
+     "cover": "https://image.aladin.co.kr/product/40616/35/cover500/k012131132_1.jpg"
+    },
+    {
+     "itemId": "256860565",
+     "title": "사피엔스 : 그래픽 히스토리 Vol.1",
+     "subtitle": "",
+     "author": "다니엘 카사나브",
+     "publisher": "김영사",
+     "year": "2020",
+     "totalPages": 248,
+     "isbn": "9788934991328",
+     "cover": "https://image.aladin.co.kr/product/25686/5/cover500/8934991321_1.jpg"
+    }
+   ]
+  },
+  "돈의 속성": {
+   "search": [
+    {
+     "itemId": "359106915",
+     "title": "돈의 속성 (400쇄 리커버 에디션)",
+     "subtitle": "",
+     "author": "김승호",
+     "publisher": "스노우폭스북스",
+     "year": "2020",
+     "cover": "https://image.aladin.co.kr/product/35910/69/cover500/k412037592_3.jpg",
+     "link": "https://www.aladin.co.kr/shop/wproduct.aspx?ItemId=359106915"
+    },
+    {
+     "itemId": "338037018",
+     "title": "어린이를 위한 돈의 속성",
+     "subtitle": "레벨 1단계",
+     "author": "서진",
+     "publisher": "스노우폭스북스",
+     "year": "2024",
+     "cover": "https://image.aladin.co.kr/product/33803/70/cover500/k812930678_2.jpg",
+     "link": "https://www.aladin.co.kr/shop/wproduct.aspx?ItemId=338037018"
+    },
+    {
+     "itemId": "338037304",
+     "title": "청소년을 위한 돈의 속성",
+     "subtitle": "레벨 2단계",
+     "author": "서진",
+     "publisher": "스노우폭스북스",
+     "year": "2024",
+     "cover": "https://image.aladin.co.kr/product/33803/73/cover500/k012930679_2.jpg",
+     "link": "https://www.aladin.co.kr/shop/wproduct.aspx?ItemId=338037304"
+    },
+    {
+     "itemId": "365985577",
+     "title": "부의 심리학",
+     "subtitle": "부자가 되려면 반드시 알아야 할 돈의 속성",
+     "author": "김경일",
+     "publisher": "포레스트북스",
+     "year": "2025",
+     "cover": "https://image.aladin.co.kr/product/36598/55/cover500/k822030766_1.jpg",
+     "link": "https://www.aladin.co.kr/shop/wproduct.aspx?ItemId=365985577"
+    },
+    {
+     "itemId": "243223468",
+     "title": "김승호의 100번 노트 - 전3권",
+     "subtitle": "꿈을 찾고, 바라고, 붙잡는",
+     "author": "김승호",
+     "publisher": "스노우폭스북스",
+     "year": "2020",
+     "cover": "https://image.aladin.co.kr/product/24322/34/cover500/k682630695_2.jpg",
+     "link": "https://www.aladin.co.kr/shop/wproduct.aspx?ItemId=243223468"
+    },
+    {
+     "itemId": "311011343",
+     "title": "삶에 필요한 재테크, 쉽게 배우는 금융지식",
+     "subtitle": "부자가 되기 위해 알아야 하는 돈의 속성",
+     "author": "전의진",
+     "publisher": "바른북스",
+     "year": "2023",
+     "cover": "https://image.aladin.co.kr/product/31101/13/cover500/k542831632_1.jpg",
+     "link": "https://www.aladin.co.kr/shop/wproduct.aspx?ItemId=311011343"
+    },
+    {
+     "itemId": "110437260",
+     "title": "돈의속성+어린이를위한+청소년을위한 세트 전3권 (사은품)",
+     "subtitle": "",
+     "author": "김승호",
+     "publisher": "스노우폭스북스",
+     "year": "2024",
+     "cover": "https://image.aladin.co.kr/product/11043/72/cover500/scm147049274953.jpg",
+     "link": "https://www.aladin.co.kr/shop/wproduct.aspx?ItemId=110437260"
+    },
+    {
+     "itemId": "171930553",
+     "title": "예술의 19가지 속성을 이해해야 1인 미디어로 돈 번다",
+     "subtitle": "",
+     "author": "비피생활문화연구소",
+     "publisher": "비피기술거래",
+     "year": "2018",
+     "cover": "https://image.aladin.co.kr/product/17193/5/cover500/k842534896_1.jpg",
+     "link": "https://www.aladin.co.kr/shop/wproduct.aspx?ItemId=171930553"
+    },
+    {
+     "itemId": "273143008",
+     "title": "절약도 공부가 필요해",
+     "subtitle": "돈의 속성을 파악하여 삶의 가치를 높이는",
+     "author": "이하림",
+     "publisher": "황금부엉이",
+     "year": "2021",
+     "cover": "https://image.aladin.co.kr/product/27314/30/cover500/8960305774_1.jpg",
+     "link": "https://www.aladin.co.kr/shop/wproduct.aspx?ItemId=273143008"
+    },
+    {
+     "itemId": "268595598",
+     "title": "부의 리듬을 부르는 주문, The Calling",
+     "subtitle": "성공한 사업가가 알려주는 돈과 직업의 속성",
+     "author": "최창우",
+     "publisher": "지식공감",
+     "year": "2021",
+     "cover": "https://image.aladin.co.kr/product/26859/55/cover500/k622730202_1.jpg",
+     "link": "https://www.aladin.co.kr/shop/wproduct.aspx?ItemId=268595598"
+    }
+   ],
+   "details": [
+    {
+     "itemId": "359106915",
+     "title": "돈의 속성 (400쇄 리커버 에디션)",
+     "subtitle": "",
+     "author": "김승호",
+     "publisher": "스노우폭스북스",
+     "year": "2020",
+     "totalPages": 416,
+     "isbn": "9791188331796",
+     "cover": "https://image.aladin.co.kr/product/35910/69/cover500/k412037592_3.jpg"
+    },
+    {
+     "itemId": "338037018",
+     "title": "어린이를 위한 돈의 속성",
+     "subtitle": "",
+     "author": "서진",
+     "publisher": "스노우폭스북스",
+     "year": "2024",
+     "totalPages": 172,
+     "isbn": "9791191769678",
+     "cover": "https://image.aladin.co.kr/product/33803/70/cover500/k812930678_2.jpg"
+    },
+    {
+     "itemId": "338037304",
+     "title": "청소년을 위한 돈의 속성",
+     "subtitle": "",
+     "author": "서진",
+     "publisher": "스노우폭스북스",
+     "year": "2024",
+     "totalPages": 212,
+     "isbn": "9791191769685",
+     "cover": "https://image.aladin.co.kr/product/33803/73/cover500/k012930679_2.jpg"
+    }
+   ]
+  }
+ }
+}

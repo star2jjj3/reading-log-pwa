@@ -3,3 +3,4 @@ tools/
 qa/
 *.pyc
 .DS_Store
+worker/tests/_cache/
