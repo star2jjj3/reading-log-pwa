@@ -3,7 +3,7 @@
  * - 외부 요청(알라딘 프록시 Worker API, Google Books/Open Library, 알라딘 표지 이미지,
  *   Tesseract.js CDN)은 절대 가로채지 않고 네트워크로 그대로 보낸다.
  */
-const CACHE_NAME = 'reading-log-v3';
+const CACHE_NAME = 'reading-log-v3.1';
 const APP_SHELL = [
   './',
   './index.html',

@@ -736,7 +736,7 @@
         '<p class="hint">기록은 서버로 보내지 않고 이 브라우저에만 저장됩니다.</p>' +
       '</section>' +
 
-      '<p class="app-foot">독서 기록 · v3.0.0<br>책 검색: 알라딘 → Google Books → Open Library · 사진 글자 인식: Tesseract.js(기기 내 처리) · 연력 달력 · 오프라인 지원(PWA)</p>';
+      '<p class="app-foot">독서 기록 · v3.1.0<br>책 검색: 알라딘 → Google Books → Open Library · 사진 글자 인식: Tesseract.js(기기 내 처리) · 연력 달력 · 오프라인 지원(PWA)</p>';
   }
 
   /* ============================================================
@@ -1027,7 +1027,10 @@
       '<div class="sheet-foot"><button type="button" class="btn btn-block" data-action="manual-add">' + icon('pencil', 16) + '검색 없이 직접 입력</button></div>'
     );
     const inp = $('searchInput');
+    // 탭(사용자 제스처) 안에서 바로 포커스해 키보드가 열리게 하고, 위치 보정은
+    // v3.1 visualViewport 추적(syncViewportVars·scheduleRevealFocusedField)이 맡는다.
     if (inp) inp.focus({ preventScroll: true });
+    scheduleRevealFocusedField();
   }
 
   /* ============================================================
@@ -2315,6 +2318,8 @@
     if (t && t.classList && t.classList.contains('quote-text-input')) {
       lastQuoteRow = t.closest('.quote-row');
     }
+    // v3.1: 시트 안 입력칸에 포커스가 가면(키보드로 가려지지 않게) 보이도록 스크롤
+    scheduleRevealFocusedField();
   });
 
   document.addEventListener('keydown', (e) => {
@@ -2325,6 +2330,88 @@
   });
 
   window.addEventListener('hashchange', () => render({ scrollTop: true }));
+
+  /* ============================================================
+   * v3.1: 모바일 가상 키보드 대응 — visualViewport 추적
+   *   · --vv-height / --vv-top / --vv-bottom 을 실시간 갱신해
+   *     모달(.overlay)을 항상 키보드 위 가시 영역 안에 둔다.
+   *   · 가시 영역이 크게 줄면(키보드 열림) html.vv-compact를 붙여 시트를 위쪽 정렬.
+   *   · 시트 안 입력칸에 포커스되면 그 칸이 가려지지 않게 sheet-body를 스크롤.
+   * ============================================================ */
+  const vv = window.visualViewport || null;
+  let vvBaseHeight = Math.max(window.innerHeight || 0, vv ? vv.height : 0);
+  let revealTimers = [];
+
+  function clearRevealTimers() {
+    revealTimers.forEach((t) => clearTimeout(t));
+    revealTimers = [];
+  }
+
+  function syncViewportVars() {
+    const rootEl = document.documentElement;
+    if (!vv) {
+      rootEl.style.removeProperty('--vv-height');
+      rootEl.style.removeProperty('--vv-top');
+      rootEl.style.removeProperty('--vv-bottom');
+      rootEl.classList.remove('vv-compact');
+      return;
+    }
+    const vh = Math.max(0, Math.round(vv.height));
+    const vt = Math.max(0, Math.round(vv.offsetTop));
+    const layoutH = Math.max(window.innerHeight || 0, vh + vt);
+    const vb = Math.max(0, Math.round(layoutH - vh - vt));
+    rootEl.style.setProperty('--vv-height', vh + 'px');
+    rootEl.style.setProperty('--vv-top', vt + 'px');
+    rootEl.style.setProperty('--vv-bottom', vb + 'px');
+    if (vh > vvBaseHeight) vvBaseHeight = vh;
+    // 키보드가 올라와 가시 영역이 120px 이상 줄고 기준의 78% 이하일 때만 '짧은 화면'으로 본다.
+    const compact = (vvBaseHeight - vh) >= 120 && vh <= vvBaseHeight * 0.78;
+    rootEl.classList.toggle('vv-compact', compact);
+  }
+
+  function focusedEditableInOverlay() {
+    const el = document.activeElement;
+    if (!el || !document.contains(el) || !el.closest) return null;
+    if (!el.closest('.overlay')) return null;
+    const tag = el.tagName;
+    if (tag !== 'INPUT' && tag !== 'TEXTAREA' && tag !== 'SELECT' && !el.isContentEditable) return null;
+    return el;
+  }
+
+  function revealFocusedField(smooth) {
+    const el = focusedEditableInOverlay();
+    if (!el) return;
+    try {
+      el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: smooth ? 'smooth' : 'auto' });
+    } catch (e) { /* noop */ }
+  }
+
+  function scheduleRevealFocusedField() {
+    clearRevealTimers();
+    if (!focusedEditableInOverlay()) return;
+    // 키보드가 다 올라온 뒤까지 여러 번 맞춰 준다(안드로이드 키보드 애니메이션 대응).
+    requestAnimationFrame(() => revealFocusedField(false));
+    revealTimers.push(setTimeout(() => revealFocusedField(false), 120));
+    revealTimers.push(setTimeout(() => revealFocusedField(true), 320));
+  }
+
+  function handleViewportChange() {
+    syncViewportVars();
+    scheduleRevealFocusedField();
+  }
+
+  if (vv) {
+    vv.addEventListener('resize', handleViewportChange);
+    vv.addEventListener('scroll', syncViewportVars);
+  }
+  window.addEventListener('resize', handleViewportChange);
+  window.addEventListener('orientationchange', () => {
+    setTimeout(() => {
+      vvBaseHeight = Math.max(window.innerHeight || 0, vv ? vv.height : 0);
+      handleViewportChange();
+    }, 350);
+  });
+  syncViewportVars();
 
   /* ============================================================
    * Service worker

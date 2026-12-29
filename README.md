@@ -16,7 +16,8 @@
 5. **연력 (1년 달력)** — 하단 `연력` 탭에서 12개월을 세로로 스크롤하며 7열 달력 격자를 봅니다. 상단에 연도 전환(`< 2026 >`)과 `2026년 · 읽은 날 4일 · 기록 6개 · 완독 2권` 요약. 기록이 있는 날짜 칸에는 그날 읽은 책 제목이 최대 2줄(+`+N`)로 표시되고, 칸을 누르면 그날의 책·쪽수·문장·감상 시트가 열려 `책 보기`로 책 상세로 이동합니다. `격자 보기` / `한눈에 보기`(날짜별 리스트) 토글.
 6. **JSON 백업** — 설정 탭에서 JSON 내보내기(다운로드)와 가져오기(병합 / 덮어쓰기 선택)를 제공합니다. v1/v2 백업과 그대로 호환됩니다.
 7. **사진 스캔 · 글자 변환(OCR) · .txt 저장** — 독서 기록/문장 추가 화면의 `기억하고 싶은 문장`에서 `사진 찍어 스캔`(카메라, `capture="environment"`) 또는 `앨범에서 선택`(사진·스크린샷·이미지 파일, capture 없음)으로 이미지를 고르면, 스캔 시트에서 `선명하게 보정`(그레이스케일 + 대비 자동 보정, 기본 켜짐)과 `90° 회전`으로 다듬은 뒤 브라우저 안에서 Tesseract.js(`kor+eng`)로 글자를 읽어 옵니다. 스캔 결과 시트에서 변환된 텍스트를 고치고 **이 페이지 쪽수·이 페이지 감상·느낌**을 적어 `문장·감상 저장`(기록까지 바로 저장) 또는 `문장 칸에 넣기`를 누릅니다. `텍스트(.txt)로 저장` 버튼은 책 제목·출판사·ISBN·날짜·쪽수·문장·감상을 담은 `.txt` 파일을 Blob으로 만들어 내려받습니다. 사진 원본은 저장하지 않고(로컬 저장소에는 변환된 텍스트만 저장) 서버로 보내지 않습니다.
-8. **PWA** — `manifest.webmanifest`, PNG 아이콘, 서비스 워커(`sw.js`, 캐시 `reading-log-v3`)로 같은 출처의 정적 자산만 오프라인 캐시합니다. 외부 요청(알라딘 프록시 Worker API, 알라딘 표지 이미지, Google Books/Open Library, Tesseract.js CDN)은 서비스 워커가 가로채지 않습니다.
+8. **PWA** — `manifest.webmanifest`, PNG 아이콘, 서비스 워커(`sw.js`, 캐시 `reading-log-v3.1`)로 같은 출처의 정적 자산만 오프라인 캐시합니다. 외부 요청(알라딘 프록시 Worker API, 알라딘 표지 이미지, Google Books/Open Library, Tesseract.js CDN)은 서비스 워커가 가로채지 않습니다.
+9. **모바일 가상 키보드 대응 (v3.1)** — `viewport`에 `interactive-widget=resizes-content`를 넣고, `window.visualViewport`의 `resize`/`scroll`마다 CSS 변수 `--vv-height`·`--vv-top`·`--vv-bottom`을 갱신해 모달(`.overlay`)이 항상 키보드 위 가시 영역 안에 놓이게 합니다. 키보드가 올라와 가시 영역이 크게 줄면(`html.vv-compact`) 시트를 위쪽 정렬로 바꿔 `책 추가` 검색 입력칸·`검색` 버튼·결과 상단이 바로 보이고, 시트 안 `<input>`/`<textarea>`에 포커스가 가면 그 칸이 가려지지 않게 `sheet-body`를 스크롤합니다.
 
 ## 디자인
 
@@ -52,7 +53,7 @@
 | `styles.css` | 쿨톤 스타일시트 (연력 달력 포함) |
 | `app.js` | 앱 로직 (라우팅·저장·검색·스캔·백업) |
 | `manifest.webmanifest` | PWA 매니페스트 |
-| `sw.js` | 서비스 워커 (정적 자산 캐시 `reading-log-v3`) |
+| `sw.js` | 서비스 워커 (정적 자산 캐시 `reading-log-v3.1`) |
 | `icons/` | `icon-192.png`, `icon-512.png`, `apple-touch-icon.png`, `favicon-32.png` |
 | `worker/worker.js` | 알라딘 검색/상세/표지 Cloudflare Worker |
 | `worker/wrangler.toml` | Worker 배포 설정 |

@@ -495,9 +495,13 @@ img { display: block; max-width: 100%; }
 }
 
 /* ---------- modal ---------- */
+/* v3.1: 가상 키보드가 올라오면 visualViewport(app.js)가 --vv-*를 실시간 갱신 */
 .overlay {
   position: fixed;
   inset: 0;
+  top: var(--vv-top, 0px);
+  bottom: auto;
+  height: var(--vv-height, 100dvh);
   z-index: 100;
   display: flex;
   align-items: flex-end;
@@ -510,12 +514,12 @@ img { display: block; max-width: 100%; }
   flex-direction: column;
   width: 100%;
   max-width: 480px;
-  max-height: 92dvh;
+  max-height: min(92dvh, calc(var(--vv-height, 100dvh) - 24px));
   background: var(--surface);
   border-radius: 16px 16px 0 0;
   overflow: hidden;
 }
-.overlay.is-center .sheet { border-radius: 14px; max-width: 340px; max-height: 86dvh; }
+.overlay.is-center .sheet { border-radius: 14px; max-width: 340px; max-height: min(86dvh, calc(var(--vv-height, 100dvh) - 40px)); }
 .sheet-head {
   display: flex;
   align-items: center;
@@ -532,6 +536,7 @@ img { display: block; max-width: 100%; }
   overflow-y: auto;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
+  scroll-padding: 12px 0;
   min-height: 0;
   flex: 1 1 auto;
 }
@@ -833,6 +838,18 @@ img { display: block; max-width: 100%; }
   font-size: 11px;
   font-weight: 700;
   vertical-align: 1px;
+}
+
+/* ---------- v3.1: 가상 키보드가 올라와 가시 영역이 짧아진 상태 ---------- */
+/* 검색이 핵심인 시트(책 추가 등)가 키보드 위 가시 영역 맨 위에서 시작해
+   헤더·검색 입력칸·검색 버튼·결과 상단이 바로 보이게 한다. */
+html.vv-compact .overlay:not(.is-center) {
+  align-items: flex-start;
+  padding-top: calc(env(safe-area-inset-top, 0px) + 12px);
+}
+html.vv-compact .overlay:not(.is-center) .sheet {
+  border-radius: 16px;
+  max-height: calc(var(--vv-height, 100dvh) - env(safe-area-inset-top, 0px) - 24px);
 }
 
 @media (prefers-reduced-motion: reduce) {
